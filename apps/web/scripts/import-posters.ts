@@ -1,7 +1,7 @@
 // Every film's poster, from its own Wikipedia article — onto our storage.
 //
-//   npm run posters -w web -- --limit=500
-//   npm run posters -w web -- --offset=500 --limit=500
+//   npm run posters -w web -- --limit=200
+//   npm run posters -w web -- --offset=200 --limit=200
 //   npm run posters -w web -- --film=spider-man-brand-new-day-2026
 //   npm run posters -w web -- --sources=../../deploy-jobs/movie-artwork-sources.json
 //
@@ -36,10 +36,17 @@ function strArg(name: string): string | null {
   return hit ? hit.split("=").slice(1).join("=") : null;
 }
 
-const LIMIT = arg("limit", 500);
+// Poster imports are network- and memory-heavy: every item is downloaded,
+// decoded, resized and uploaded. Keep an operator mistake such as
+// `--limit=8000` from taking the whole production box down again.
+const MAX_LIMIT = 500;
+const LIMIT = arg("limit", 200);
+if (LIMIT > MAX_LIMIT) {
+  throw new Error(`--limit cannot exceed ${MAX_LIMIT}; run smaller batches with --offset`);
+}
 const OFFSET = arg("offset", 0);
-/** upload.wikimedia.org throttles image fetches; 1200ms held for the portraits. */
-const PACE = arg("pace", 1200);
+/** Leave the host room while Wikimedia and storage requests are in flight. */
+const PACE = arg("pace", 1500);
 const FILM = strArg("film");
 const SOURCES = strArg("sources");
 const DRY = process.argv.includes("--dry");
