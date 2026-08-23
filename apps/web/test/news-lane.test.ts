@@ -65,8 +65,19 @@ describe("the duplicate gate", () => {
 describe("nameCandidates", () => {
   it("offers the runs a name could be, whatever the headline's case", () => {
     // Title Case: capitalisation carries no signal, so every run is a candidate.
+    expect(nameCandidates("Lee Chang-dong Returns to Venice After 24 Years")).toContain("Lee Chang-dong");
     expect(nameCandidates("Lee Chang-dong Returns to Venice After 24 Years")).toContain("Lee Chang dong");
     expect(nameCandidates("early imax 70mm dune showings nearly sell out")).toContain("dune showings");
+  });
+
+  it("normalizes headline possessives without damaging names with apostrophes", () => {
+    expect(nameCandidates("Ava DuVernay’s New Sequel Sets a Release Date")).toContain("Ava DuVernay");
+    expect(nameCandidates("Dakota Johnson's Venice Style")).toContain("Dakota Johnson");
+    expect(nameCandidates("Anne O'Brien Joins the Cast")).toContain("Anne O'Brien");
+  });
+
+  it("keeps a hyphenated given name exactly as the database stores it", () => {
+    expect(nameCandidates("Actress Moon Geun-young Returns to Film")).toContain("Moon Geun-young");
   });
 
   it("does not start or end a name on filler", () => {

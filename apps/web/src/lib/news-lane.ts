@@ -100,22 +100,33 @@ const unquote = (word: string): string => word.replace(/^[“”"‘’']+/, "")
  * a name is only a name if we already have a page for it.
  */
 export function nameCandidates(headline: string): string[] {
-  const words = headline
-    .split(/[\s—–\-,:;!?()\[\]|]+/)
-    .map((w) => unquote(w).replace(/[.]+$/, "").trim())
-    .filter(Boolean);
   const out = new Set<string>();
-  for (let n = 2; n <= 4; n++) {
-    for (let i = 0; i + n <= words.length; i++) {
-      const run = words.slice(i, i + n);
-      // A name does not begin or end on filler, and the run has to look like
-      // words rather than a figure: "$1.67 Billion Ten-Day" is not anybody.
-      if (STOPWORDS.has(run[0].toLowerCase())) continue;
-      if (STOPWORDS.has(run[run.length - 1].toLowerCase())) continue;
-      if (run.some((w) => /^[^a-zA-Z가-힣]+$/.test(w))) continue;
-      out.add(run.join(" "));
+  const addRuns = (words: string[]) => {
+    for (let n = 2; n <= 4; n++) {
+      for (let i = 0; i + n <= words.length; i++) {
+        const run = words.slice(i, i + n);
+        // A name does not begin or end on filler, and the run has to look like
+        // words rather than a figure: "$1.67 Billion Ten-Day" is not anybody.
+        if (STOPWORDS.has(run[0].toLowerCase())) continue;
+        if (STOPWORDS.has(run[run.length - 1].toLowerCase())) continue;
+        if (run.some((w) => /^[^a-zA-Z가-힣]+$/.test(w))) continue;
+        out.add(run.join(" "));
+      }
     }
-  }
+  };
+
+  // Keep an internal hyphen first: the database spells people such as
+  // "Moon Geun-young" and "Lee Chang-dong" that way. Also offer the old
+  // space-separated form because imported names are not consistent about it.
+  // A headline possessive describes the story ("DuVernay’s new film"), not
+  // the person's name, so remove only a terminal possessive; apostrophes
+  // inside names such as O'Brien remain untouched.
+  const words = headline
+    .split(/[\s—–,:;!?()\[\]|]+/)
+    .map((w) => unquote(w).replace(/[.]+$/, "").replace(/['’]s$/i, "").trim())
+    .filter(Boolean);
+  addRuns(words);
+  addRuns(words.flatMap((word) => word.split("-").filter(Boolean)));
   return [...out];
 }
 

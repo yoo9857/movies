@@ -436,9 +436,17 @@ async function main() {
       say(`   skip · ${news.length} outlet(s) · ${query}`);
       continue;
     }
-    const people = await resolvePeople(candidate.topic);
-    if (people.length === 0) {
-      say(`   skip · names nobody we have a page for · ${candidate.topic.slice(0, 70)}`);
+    const [people, films] = await Promise.all([
+      resolvePeople(candidate.topic),
+      resolveFilms(candidate.topic),
+    ]);
+    // PEOPLE is necessarily about a person. The other shelves may be about a
+    // film itself, and a verified popular-film match supplies the same honest
+    // internal link graph that a person page does. Requiring a person before
+    // even resolving films silently discarded release, box-office and craft
+    // stories whose headlines quite correctly named only the film.
+    if (people.length === 0 && (candidate.category === "PEOPLE" || films.length === 0)) {
+      say(`   skip · names no subject we have a page for · ${candidate.topic.slice(0, 70)}`);
       continue;
     }
     // The lead subject is the one the piece is about; a supporting name
@@ -449,19 +457,21 @@ async function main() {
     // this piece name its own subject" and wrong here, where one fortnight of
     // prose contains "Lee" and "Kim" many times over and would rest half of
     // Korean cinema.
-    const namedRecently = seen.recentLeads.toLowerCase().includes(lead.name.toLowerCase());
-    if (seen.rested.has(lead.slug) || namedRecently) {
+    const namedRecently = lead
+      ? seen.recentLeads.toLowerCase().includes(lead.name.toLowerCase())
+      : false;
+    if (lead && (seen.rested.has(lead.slug) || namedRecently)) {
       say(`   skip · ${lead.slug} ran within ${SUBJECT_REST_DAYS} days · ${candidate.topic.slice(0, 60)}`);
       continue;
     }
-    const films = await resolveFilms(candidate.topic);
     const bench = DESK_BY_SHELF[candidate.category];
     const n = filed.get(candidate.category) ?? 0;
     const byline = bench.length ? bench[n % bench.length] : null;
 
     say(
       `   take · ${candidate.category} · ${news.length} outlet(s) · by ${byline ?? "the house"} · ` +
-        `${people.map((p) => p.slug).join(",")}${films.length ? ` · films ${films.join(",")}` : ""} · ` +
+        `${people.length ? people.map((p) => p.slug).join(",") : "no person"}` +
+        `${films.length ? ` · films ${films.join(",")}` : ""} · ` +
         candidate.topic.slice(0, 70),
     );
     // The rest list came out of the database once, at start-up, and nothing put
@@ -487,7 +497,7 @@ async function main() {
         `--angle=${candidate.topic}`,
         `--category=${candidate.category}`,
         ...(byline ? [`--byline=${byline}`] : []),
-        `--people=${people.map((p) => p.slug).join(",")}`,
+        ...(people.length ? [`--people=${people.map((p) => p.slug).join(",")}`] : []),
         ...(films.length ? [`--films=${films.join(",")}`] : []),
         "--news=8",
         "--images=6",
