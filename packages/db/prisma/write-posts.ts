@@ -37,6 +37,7 @@ import path from "node:path";
 import { z } from "zod";
 import "./env";
 import { jobFile } from "./job-file";
+import { generatedHeadlineIssues } from "../src/headline-quality";
 import { prisma } from "../src/index";
 
 function strArg(name: string): string | null {
@@ -268,7 +269,7 @@ const DESK: Record<string, string[]> = {
  */
 const COMMON = [
   "PERSPECTIVE: never claim you watched, attended, tested, visited, bought or compared something. Only an operator can supply first-hand evidence, and generated drafts are never labelled first-hand. Never pretend to a consensus that does not exist ('fans agree', 'everyone is saying').",
-  "HEADLINES: earn the click with a real claim, never with a withheld one. No 'you won't believe', no questions the piece does not answer, no manufactured shock. The headline must be true of the piece and of the facts.",
+  "HEADLINES: earn the click with a real claim, never with a withheld one. No 'you won't believe', no questions the piece does not answer, no manufactured shock. The headline must be true of the piece and of the facts. Curiosity comes from a concrete consequence, tension, reversal or unusually specific detail — not from hiding the central news.",
   "ETHICS: this is a factual piece about real, living people. Assert only what the reporting below supports, and attribute it to the outlet that reported it. Where something is contested, say who says it. Where you do not know, say the piece does not know — never fill a gap with a plausible sentence.",
   // A published piece said "The supplied material also names Disney's Snow
   // White remake", twice — the phrase was in this prompt's own ETHICS line and
@@ -290,8 +291,12 @@ const COMMON = [
 const voiceFor = (byline?: string): string =>
   [...((byline && DESK[byline]) || HOUSE_SELF), ...COMMON].join("\n");
 
-async function generate(job: z.infer<typeof sourceJobSchema>, material: string) {
-  const prompt = [
+async function generate(
+  job: z.infer<typeof sourceJobSchema>,
+  material: string,
+  recentTitles: string[],
+) {
+  const basePrompt = [
     voiceFor(job.byline),
     "",
     "Write a blog post from the material below.",
@@ -309,8 +314,9 @@ async function generate(job: z.infer<typeof sourceJobSchema>, material: string) 
     "Requirements:",
     "- 600-900 words of Markdown.",
     "- Exactly four or five `##` section headings, so the page renders a table of contents. Give them real titles, not 'Introduction'.",
-    "- Open with the thing that happened, not with scene-setting.",
+    "- Open with the thing that happened, not with scene-setting. In the first 120 words, name the principal entities, state what changed, give the best available date or timing, and explain why a film reader should care. That passage must make sense if quoted on its own.",
     "- Attribute reported facts in the prose ('as Edaily reported', 'according to the agency').",
+    "- Use specific entity names in section headings when natural. A heading must advertise the answer below it; avoid vague labels such as 'What it means', 'The bigger picture', or 'Why it matters'.",
     "- Do not use `#` (the page renders the headline itself), and do not add a sources list.",
     job.format === "PROBLEM_SOLVING" ? "- State the reader's problem, decision path and usable next steps." : "",
     job.format === "COMPARISON" ? "- Compare on consistent named criteria and include a concise Markdown table." : "",
@@ -318,31 +324,52 @@ async function generate(job: z.infer<typeof sourceJobSchema>, material: string) 
     job.format === "CHECKLIST" ? "- Include a scannable checklist of at least five concrete checks." : "",
     "- The piece is in English, for readers who do not follow the Korean press.",
     "",
+    "HEADLINE WORK (do this silently before answering):",
+    "- Draft at least five materially different options: a straight search-led title, a concrete consequence, a tension or reversal, a specific reported detail, and the strongest supported argument.",
+    "- Put the recognizable person, film, studio or event and the news action within roughly the first 60 characters when natural.",
+    "- Aim for 55-78 characters and never exceed 90. Be descriptive and concise; do not stuff synonyms or bolt every name onto the end.",
+    "- Do not merely rewrite a source headline. The title must state CinePixo's useful, supportable reason to read this piece.",
+    "- Vary the sentence architecture. Do not default to the site's recurring 'X did Y. Now Z' or 'X is Y, and Z' construction.",
+    "- Choose the best option only after checking it against the recent headlines below. It must not copy their rhythm or framing.",
+    "",
+    "RECENT CINEPIXO HEADLINES — negative examples for repetition, not facts for this piece:",
+    ...recentTitles.slice(0, 24).map((title) => `- ${title}`),
+    "",
     'Answer with ONLY a JSON object, no code fences: {"title": string (the headline), "dek": string (one or two sentences under it, written to be read out of context), "content": string (the Markdown body), "tags": string[] (3-8 long-tail search phrases a reader would actually type, printed on the page)}',
   ]
     .filter(Boolean)
     .join("\n");
 
-  // Prompt in on stdin, answer out through --output-last-message: codex mixes
-  // session logs into the terminal stream, and the file is the one channel that
-  // carries nothing but the model's final message.
-  const dir = mkdtempSync(path.join(tmpdir(), "house-post-"));
-  const outFile = path.join(dir, "answer.txt");
-  try {
-    execFileSync(
-      "codex",
-      ["exec", "--skip-git-repo-check", "--output-last-message", outFile, "-"],
-      {
-        input: prompt,
-        timeout: 300_000,
-        maxBuffer: 8 * 1024 * 1024,
-        stdio: ["pipe", "ignore", "ignore"],
-      },
-    );
-    return generatedSchema.parse(extractJson(readFileSync(outFile, "utf8")));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+  let rejection = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // Prompt in on stdin, answer out through --output-last-message: codex mixes
+    // session logs into the terminal stream, and the file is the one channel that
+    // carries nothing but the model's final message.
+    const dir = mkdtempSync(path.join(tmpdir(), "house-post-"));
+    const outFile = path.join(dir, "answer.txt");
+    try {
+      const prompt = rejection
+        ? `${basePrompt}\n\nREWRITE REQUIRED: ${rejection}. Return the entire JSON object again, with a new headline.`
+        : basePrompt;
+      execFileSync(
+        "codex",
+        ["exec", "--skip-git-repo-check", "--output-last-message", outFile, "-"],
+        {
+          input: prompt,
+          timeout: 300_000,
+          maxBuffer: 8 * 1024 * 1024,
+          stdio: ["pipe", "ignore", "ignore"],
+        },
+      );
+      const generated = generatedSchema.parse(extractJson(readFileSync(outFile, "utf8")));
+      const issues = generatedHeadlineIssues({ title: generated.title, recentTitles });
+      if (issues.length === 0) return generated;
+      rejection = issues.join("; ");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
+  throw new Error(`headline failed the automatic rewrite: ${rejection}`);
 }
 
 /** Resolve subject slugs to ids, reporting the ones that do not exist. */
@@ -443,6 +470,17 @@ async function main() {
 
   let written = 0;
   const skipped: string[] = [];
+  // The model sees the site's recent sentence shapes, not only the source it is
+  // about to rewrite. Updated in memory as a batch files so six pieces from one
+  // run cannot all choose the same newly fashionable construction.
+  const recentTitles = (
+    await prisma.post.findMany({
+      where: { status: "PUBLISHED" },
+      select: { title: true },
+      orderBy: { publishedAt: "desc" },
+      take: 24,
+    })
+  ).map((post) => post.title);
 
   for (const { job, ready } of jobs) {
     const label = ready?.title ?? job.sources[0];
@@ -473,7 +511,8 @@ async function main() {
               "paste the facts into `brief` (Korean news portals refuse automated fetches)",
           );
         }
-        const generated = await generate(job, material);
+        const generated = await generate(job, material, recentTitles);
+        recentTitles.unshift(generated.title);
         post = { ...generated, ...job };
       }
 
