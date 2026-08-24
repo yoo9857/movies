@@ -43,7 +43,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { prisma } from "@cinepixo/db";
-import { type Article, latestNews, looksLikePlace } from "@/lib/gather-sources";
+import { type Article, latestNews, looksArchival, looksLikePlace } from "@/lib/gather-sources";
 import {
   type Candidate,
   isNearDuplicate,
@@ -390,6 +390,7 @@ async function verify(slug: string, minimumPictures = DEFAULT_MIN_POST_PICTURES)
   const alts = [post.imageAlt ?? "", ...[...post.content.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])];
   for (const alt of alts) {
     if (alt && looksLikePlace(alt)) reasons.push(`a picture captioned "${alt.slice(0, 60)}" is a place, not a person`);
+    if (alt && looksArchival(alt)) reasons.push(`a picture captioned "${alt.slice(0, 60)}" is an archival object, not a person`);
     // "A cropped version of File:Johnny Depp (3).jpg" went out as alt text on a
     // published piece. `Post_image_needs_alt` is satisfied — it is not blank —
     // and it still tells a reader who cannot see the photograph nothing at all.

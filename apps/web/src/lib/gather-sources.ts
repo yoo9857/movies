@@ -321,7 +321,7 @@ const JUNK =
  * like "record", which would refuse a photograph of a record shop.
  */
 const ARCHIVAL =
-  /naturaliz|petition for|declaration of intention|passenger list|census|draft card|index card|birth certificate|death certificate|marriage record|headstone|gravestone|find a grave|born-\s*\(|passport application/i;
+  /naturaliz|petition for|declaration of intention|passenger list|census|draft card|index card|birth certificate|death certificate|marriage record|headstone|gravestone|stolperstein|find a grave|born-\s*\(|passport application/i;
 
 /** Exported so the filter itself is pinned, not merely the behaviour around it. */
 export const looksArchival = (title: string): boolean => ARCHIVAL.test(title);

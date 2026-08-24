@@ -176,6 +176,7 @@ describe("archival paper is not a photograph of anyone", () => {
       "Passenger list of the SS Baltic",
       "World War II draft card - Smith, John",
       "Headstone of Someone Famous",
+      "Stolperstein für Heyman David Polak",
     ]) {
       expect(looksArchival(title)).toBe(true);
     }
