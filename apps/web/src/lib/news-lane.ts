@@ -208,34 +208,41 @@ export interface Candidate {
 }
 
 /**
- * Six stories, spread across the shelves rather than taken off the top.
+ * The freshest stories first, spread across shelves within the same day.
  *
- * Round-robin by category because the buckets do not surface evenly: "box
- * office" returns a dozen live stories on a Friday and "cinematographer"
- * returns two, and taking the freshest six would publish six box-office pieces
- * and call it a day's coverage.
+ * A newer day always outranks an older one. Within a day, round-robin by
+ * category because the buckets do not surface evenly: "box office" can return
+ * a dozen live stories while "cinematographer" returns two.
  */
 export function pickSpread(candidates: Candidate[], count: number): Candidate[] {
-  const byCategory = new Map<string, Candidate[]>();
+  const byDate = new Map<string, Candidate[]>();
   for (const c of candidates) {
-    const list = byCategory.get(c.category) ?? [];
+    const list = byDate.get(c.date) ?? [];
     list.push(c);
-    byCategory.set(c.category, list);
+    byDate.set(c.date, list);
   }
-  for (const list of byCategory.values()) list.sort((a, b) => b.date.localeCompare(a.date));
 
   const out: Candidate[] = [];
-  const queues = [...byCategory.values()];
-  for (let round = 0; out.length < count; round++) {
-    let took = false;
-    for (const queue of queues) {
-      const next = queue[round];
-      if (!next) continue;
-      out.push(next);
-      took = true;
-      if (out.length >= count) break;
+  for (const date of [...byDate.keys()].sort((a, b) => b.localeCompare(a))) {
+    const byCategory = new Map<string, Candidate[]>();
+    for (const candidate of byDate.get(date)!) {
+      const queue = byCategory.get(candidate.category) ?? [];
+      queue.push(candidate);
+      byCategory.set(candidate.category, queue);
     }
-    if (!took) break;
+    const queues = [...byCategory.values()];
+    for (let round = 0; out.length < count; round++) {
+      let took = false;
+      for (const queue of queues) {
+        const next = queue[round];
+        if (!next) continue;
+        out.push(next);
+        took = true;
+        if (out.length >= count) break;
+      }
+      if (!took) break;
+    }
+    if (out.length >= count) break;
   }
   return out;
 }

@@ -158,14 +158,14 @@ describe("pickSpread", () => {
     urls: [`https://example.test/${topic}`],
   });
 
-  it("takes from every shelf before taking a second from any", () => {
+  it("takes from every shelf on the same day before taking a second from any", () => {
     const picked = pickSpread(
       [
         candidate("INDUSTRY", "2026-08-21", "box office one"),
         candidate("INDUSTRY", "2026-08-21", "box office two"),
         candidate("INDUSTRY", "2026-08-20", "box office three"),
-        candidate("CRAFT", "2026-08-19", "a cinematographer"),
-        candidate("PEOPLE", "2026-08-18", "a director"),
+        candidate("CRAFT", "2026-08-21", "a cinematographer"),
+        candidate("PEOPLE", "2026-08-21", "a director"),
       ],
       3,
     );
@@ -193,5 +193,17 @@ describe("pickSpread", () => {
       1,
     );
     expect(picked[0].topic).toBe("newer");
+  });
+
+  it("never lets shelf balancing put an older story before a newer one", () => {
+    const picked = pickSpread(
+      [
+        candidate("PEOPLE", "2026-08-20", "older person story"),
+        candidate("INDUSTRY", "2026-08-22", "new industry story"),
+        candidate("INDUSTRY", "2026-08-21", "older industry story"),
+      ],
+      2,
+    );
+    expect(picked.map((p) => p.topic)).toEqual(["new industry story", "older industry story"]);
   });
 });

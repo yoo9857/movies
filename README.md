@@ -198,11 +198,11 @@ or a caption that reads as a place or a filename rather than as a person, is lef
 at DRAFT with the reason in `~/fill-logs/news-lane.log`. Held is not lost: the
 piece sits at its own URL, admin-only and `noindex`, until `publish-post <slug>`.
 
-Repeating itself is the other thing it must not do, and that is three gates rather
-than one: URL identity against every `Post.sources` row the site holds, headline
-containment (the same story told at greater length, which a symmetric similarity
-score misses), and a fortnight's rest for the person a piece leads on — applied to
-the run's own output as well as to what is already published. Bylines come from the
+Repeating itself is the other thing it must not do. URL identity against every
+`Post.sources` row and headline containment block the same story even when another
+outlet tells it at greater length. The same person may run again when the event and
+reporting are new, and newer publication dates are processed before older ones.
+Bylines come from the
 shelf: `CRAFT` and `PEOPLE` and `ISSUE` are signed by the critics whose way of
 looking bears on them, and `INDUSTRY` goes out in the house voice, because none of
 the four has anything to say about a rights negotiation.

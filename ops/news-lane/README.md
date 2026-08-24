@@ -65,9 +65,9 @@ its sources, and `npm run blog-doctor -- --fetch --post=<slug>` checks the
 pictures actually load.
 
 `skip` lines are not failures. Most runs skip far more than they take: one
-outlet is a rumour, a subject who ran within the fortnight is not coverage, and
-a headline naming nobody we have a page for is a piece with no link graph, which
-is the only reason to write it here rather than link the outlet.
+outlet is a rumour, a cited URL is already in the archive, or the headline is
+too close to a story already published. The same person may appear again when
+the underlying event and reporting are new.
 
 Every taken story runs picture recovery before publication. The recovery chain
 uses linked portraits and film art already held by CinePixo, retries licensed

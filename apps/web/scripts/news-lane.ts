@@ -108,16 +108,6 @@ const BEATS: { query: string; category: Candidate["category"] }[] = [
  * what a piece needs to have anything to weigh.
  */
 const MIN_OUTLETS = 2;
-/**
- * Days a subject rests before the lane writes about them again.
- *
- * The URL and headline gates catch a story told twice; they cannot catch the
- * site running three pieces about one actor in a week, because each is a
- * genuinely different story. A reader does not experience that as coverage.
- * The first dry run offered a follow-up on someone we had published two days
- * earlier, which is how this got a number.
- */
-const SUBJECT_REST_DAYS = 14;
 /** Photo subjects, and so also the people the piece links. More dilutes both. */
 const MAX_PEOPLE = 3;
 const MAX_FILMS = 4;
@@ -283,10 +273,6 @@ async function resolveFilms(headline: string): Promise<string[]> {
 interface History {
   urls: Set<string>;
   titles: Set<string>[];
-  /** Slugs of people a recent piece links. */
-  rested: Set<string>;
-  /** Recent headlines and standfirsts, for the people a recent piece was *about*. */
-  recentLeads: string;
 }
 
 /** Everything the lane must not write again. */
@@ -295,29 +281,9 @@ async function history(): Promise<History> {
   const urls = new Set<string>();
   for (const post of posts) for (const url of post.sources) urls.add(normalizeUrl(url));
 
-  const since = new Date(Date.now() - SUBJECT_REST_DAYS * 86_400_000);
-  const recent = await prisma.post.findMany({
-    where: { createdAt: { gte: since } },
-    select: {
-      title: true,
-      dek: true,
-      people: { select: { person: { select: { slug: true } } } },
-    },
-  });
   return {
     urls,
     titles: posts.map((p) => titleTokens(p.title)),
-    rested: new Set(recent.flatMap((p) => p.people.map((x) => x.person.slug))),
-    // The links are not the whole record: posts written before the lane existed
-    // often have no `PostPerson` row at all — the piece on Hayden Panettiere of
-    // 2026-08-18 links nobody — so a slug-only rest check let a follow-up on
-    // her through three days later.
-    //
-    // Leads, not bodies. Reading the whole prose rested every name a piece
-    // mentioned in passing, and six pieces of 1,100 words mention a great many
-    // people: the funnel went from six takes to one. What a piece was *about*
-    // is in its headline and standfirst.
-    recentLeads: recent.map((p) => `${p.title}\n${p.dek}`).join("\n\n"),
   };
 }
 
@@ -436,44 +402,20 @@ async function main() {
       say(`   skip · ${news.length} outlet(s) · ${query}`);
       continue;
     }
-    const people = await resolvePeople(candidate.topic);
-    if (people.length === 0) {
-      say(`   skip · names nobody we have a page for · ${candidate.topic.slice(0, 70)}`);
-      continue;
-    }
-    // The lead subject is the one the piece is about; a supporting name
-    // appearing twice in a fortnight is ordinary, a second piece on the same
-    // face is not coverage.
-    const lead = people[0];
-    // Full name, not `namedInProse`: its surname fallback is right for "does
-    // this piece name its own subject" and wrong here, where one fortnight of
-    // prose contains "Lee" and "Kim" many times over and would rest half of
-    // Korean cinema.
-    const namedRecently = seen.recentLeads.toLowerCase().includes(lead.name.toLowerCase());
-    if (seen.rested.has(lead.slug) || namedRecently) {
-      say(`   skip · ${lead.slug} ran within ${SUBJECT_REST_DAYS} days · ${candidate.topic.slice(0, 60)}`);
-      continue;
-    }
-    const films = await resolveFilms(candidate.topic);
+    const [people, films] = await Promise.all([
+      resolvePeople(candidate.topic),
+      resolveFilms(candidate.topic),
+    ]);
     const bench = DESK_BY_SHELF[candidate.category];
     const n = filed.get(candidate.category) ?? 0;
     const byline = bench.length ? bench[n % bench.length] : null;
 
     say(
       `   take · ${candidate.category} · ${news.length} outlet(s) · by ${byline ?? "the house"} · ` +
-        `${people.map((p) => p.slug).join(",")}${films.length ? ` · films ${films.join(",")}` : ""} · ` +
+        `${people.length ? people.map((p) => p.slug).join(",") : "no linked person"}` +
+        `${films.length ? ` · films ${films.join(",")}` : ""} · ` +
         candidate.topic.slice(0, 70),
     );
-    // The rest list came out of the database once, at start-up, and nothing put
-    // this run's own work back into it — so the sixth piece could lead with the
-    // subject of the first, which is the fortnight rule failing inside a single
-    // morning. Recorded at the take rather than after the write, because a dry
-    // run is how a person decides to turn the cron on: a plan promising six
-    // pieces, two of them about one actor, is not the plan the real run would
-    // follow. What that costs when a generation then fails is one further story
-    // about that person, this run only.
-    for (const person of people) seen.rested.add(person.slug);
-    seen.recentLeads += `\n\n${candidate.topic}`;
     if (DRY) {
       written++;
       continue;
@@ -487,7 +429,7 @@ async function main() {
         `--angle=${candidate.topic}`,
         `--category=${candidate.category}`,
         ...(byline ? [`--byline=${byline}`] : []),
-        `--people=${people.map((p) => p.slug).join(",")}`,
+        ...(people.length ? [`--people=${people.map((p) => p.slug).join(",")}`] : []),
         ...(films.length ? [`--films=${films.join(",")}`] : []),
         "--news=8",
         "--images=6",
