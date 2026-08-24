@@ -12,6 +12,8 @@
 //   --films=c,d          film slugs
 //   --image-query="…"    what the pictures should match, when the story's
 //                        phrasing is not a photograph's (default: the topic)
+//   --no-photo-search    do not search a headline as though it named a photo;
+//                        image recovery will create an honest house graphic
 //   --images=N           pictures to place (default 6)
 //   --news=N             articles to cite (default 6)
 //   --youtube=<url>      repeatable; cited and used as a credited thumbnail
@@ -96,6 +98,7 @@ const ANGLE = strArg("angle");
 const PEOPLE = listArg("people");
 const FILMS = listArg("films");
 const IMAGE_QUERY = strArg("image-query");
+const NO_PHOTO_SEARCH = process.argv.includes("--no-photo-search");
 const IMAGES = numArg("images", 6);
 const NEWS = numArg("news", 6);
 const YOUTUBES = [...new Set(strArgs("youtube"))];
@@ -211,7 +214,9 @@ async function main() {
 
   const [news, photos]: [Article[], Photo[]] = await Promise.all([
     latestNews(TOPIC, NEWS),
-    subjects.length
+    NO_PHOTO_SEARCH
+      ? Promise.resolve([])
+      : subjects.length
       ? gatherForSubjects(subjects, IMAGES, undefined, (subject, found) => {
           console.log(
             `    ${subject}: ${found} picture(s)` +

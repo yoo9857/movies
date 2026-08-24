@@ -258,11 +258,15 @@ async function resolvePeople(headline: string): Promise<{ slug: string; name: st
 const MIN_FILM_SITELINKS = 20;
 
 async function resolveFilms(headline: string): Promise<string[]> {
-  const { grams, single } = titleCandidates(headline);
-  if (grams.length === 0 && single.length === 0) return [];
+  const { grams } = titleCandidates(headline);
+  // A single headline word is not enough for unattended linking. "Weekend",
+  // "Focus" and "Insidious" all resolved to older films while the story meant
+  // a calendar weekend, an ordinary noun or a sequel. Multi-word exact titles
+  // retain useful links without turning prose vocabulary into film credits.
+  if (grams.length === 0) return [];
   const rows = await prisma.$queryRaw<{ slug: string }[]>`
     SELECT slug FROM "Movie"
-    WHERE lower(title) = ANY(${[...grams, ...single].map((c) => c.toLowerCase())}::text[])
+    WHERE lower(title) = ANY(${grams.map((c) => c.toLowerCase())}::text[])
       AND COALESCE("wikidataSitelinks", 0) >= ${MIN_FILM_SITELINKS}
     ORDER BY COALESCE("wikidataSitelinks", 0) DESC
     LIMIT ${MAX_FILMS}
@@ -448,6 +452,7 @@ async function main() {
         ...(byline ? [`--byline=${byline}`] : []),
         ...(people.length ? [`--people=${people.map((p) => p.slug).join(",")}`] : []),
         ...(films.length ? [`--films=${films.join(",")}`] : []),
+        ...(people.length ? [] : ["--no-photo-search"]),
         "--news=8",
         "--images=6",
       ]);
