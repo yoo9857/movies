@@ -46,6 +46,20 @@ describe("the duplicate gate", () => {
     expect(isNearDuplicate("Japan Sets Its Own Theatrical Window Rules", LIVE)).toBe(false);
   });
 
+  it("uses a published standfirst to catch the same event under a new outlet headline", () => {
+    const published = titleTokens(
+      "Dakota Johnson’s Venice Style Makes Sheer Dressing Look Controlled\n" +
+        "WWD looked back at Dakota Johnson’s Venice Film Festival red-carpet history before the festival opens.",
+    );
+    expect(
+      isNearDuplicate(
+        "Dakota Johnson’s Venice Film Festival Style Has Been a Study in Sheer Dressing",
+        [published],
+      ),
+    ).toBe(true);
+    expect(isNearDuplicate("Dakota Johnson Joins a New Luca Guadagnino Film", [published])).toBe(false);
+  });
+
   it("scores containment, not symmetry — the long headline is still the same story", () => {
     const short = titleTokens("Venice puts one woman in competition");
     const long = titleTokens(

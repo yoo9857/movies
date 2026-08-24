@@ -277,13 +277,17 @@ interface History {
 
 /** Everything the lane must not write again. */
 async function history(): Promise<History> {
-  const posts = await prisma.post.findMany({ select: { title: true, sources: true } });
+  const posts = await prisma.post.findMany({ select: { title: true, dek: true, sources: true } });
   const urls = new Set<string>();
   for (const post of posts) for (const url of post.sources) urls.add(normalizeUrl(url));
 
   return {
     urls,
-    titles: posts.map((p) => titleTokens(p.title)),
+    // The generated house headline may be deliberately unlike the source
+    // headline. Include the standfirst so the same event syndicated under a
+    // fresh URL still has enough concrete event words to match, while a new
+    // story about the same person remains free to pass.
+    titles: posts.map((p) => titleTokens(`${p.title}\n${p.dek ?? ""}`)),
   };
 }
 
@@ -400,6 +404,15 @@ async function main() {
     const news: Article[] = await latestNews(query, 8);
     if (news.length < MIN_OUTLETS) {
       say(`   skip · ${news.length} outlet(s) · ${query}`);
+      continue;
+    }
+    // The beat gather admitted this candidate because its own URL was new.
+    // The story query is broader and returns the other coverage of the same
+    // event. If one of those URLs is already cited by CinePixo, this is a new
+    // syndication URL for an event we already covered, not a new story.
+    const citedAgain = news.find((article) => seen.urls.has(normalizeUrl(article.url)));
+    if (citedAgain) {
+      say(`   skip · coverage already cited (${citedAgain.host}) · ${query}`);
       continue;
     }
     const [people, films] = await Promise.all([
