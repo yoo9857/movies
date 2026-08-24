@@ -432,6 +432,10 @@ async function main() {
       resolvePeople(subjectHeadlines),
       resolveFilms(subjectHeadlines),
     ]);
+    if (people.length === 0 && films.length === 0) {
+      say(`   skip · no verified photo subject · ${candidate.topic.slice(0, 70)}`);
+      continue;
+    }
     const bench = DESK_BY_SHELF[candidate.category];
     const n = filed.get(candidate.category) ?? 0;
     const byline = bench.length ? bench[n % bench.length] : null;
