@@ -223,8 +223,10 @@ function run(script: string, args: string[]): void {
  * rows it separates the people a later pass has actually verified from the
  * bare Wikidata labels, and a bare label is where a homonym lives.
  */
-async function resolvePeople(headline: string): Promise<{ slug: string; name: string }[]> {
-  const candidates = nameCandidates(headline).filter((n) => n.split(/\s+/).length >= 2);
+async function resolvePeople(headlines: string[]): Promise<{ slug: string; name: string }[]> {
+  const candidates = [
+    ...new Set(headlines.flatMap((headline) => nameCandidates(headline))),
+  ].filter((name) => name.split(/\s+/).length >= 2);
   if (candidates.length === 0) return [];
   const rows = await prisma.$queryRaw<{ slug: string; name: string }[]>`
     SELECT slug, name FROM "Person"
@@ -257,8 +259,10 @@ async function resolvePeople(headline: string): Promise<{ slug: string; name: st
  */
 const MIN_FILM_SITELINKS = 20;
 
-async function resolveFilms(headline: string): Promise<string[]> {
-  const { grams } = titleCandidates(headline);
+async function resolveFilms(headlines: string[]): Promise<string[]> {
+  const grams = [
+    ...new Set(headlines.flatMap((headline) => titleCandidates(headline).grams)),
+  ];
   // A single headline word is not enough for unattended linking. "Weekend",
   // "Focus" and "Insidious" all resolved to older films while the story meant
   // a calendar weekend, an ordinary noun or a sequel. Multi-word exact titles
@@ -419,9 +423,14 @@ async function main() {
       say(`   skip · coverage already cited (${citedAgain.host}) · ${query}`);
       continue;
     }
+    // The beat headline is only one newsroom's wording. The story-query titles
+    // often carry the actual photographable subjects it omitted: Yash coverage
+    // named Geetu Mohandas, and the A24 item named Anthony Bourdain only in the
+    // corroborating headlines. Resolve across all outlets before gathering.
+    const subjectHeadlines = [candidate.topic, ...news.map((article) => article.title)];
     const [people, films] = await Promise.all([
-      resolvePeople(candidate.topic),
-      resolveFilms(candidate.topic),
+      resolvePeople(subjectHeadlines),
+      resolveFilms(subjectHeadlines),
     ]);
     const bench = DESK_BY_SHELF[candidate.category];
     const n = filed.get(candidate.category) ?? 0;
