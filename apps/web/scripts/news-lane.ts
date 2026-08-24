@@ -268,14 +268,28 @@ async function resolveFilms(headlines: string[]): Promise<string[]> {
   // a calendar weekend, an ordinary noun or a sequel. Multi-word exact titles
   // retain useful links without turning prose vocabulary into film credits.
   if (grams.length === 0) return [];
-  const rows = await prisma.$queryRaw<{ slug: string }[]>`
-    SELECT slug FROM "Movie"
+  const rows = await prisma.$queryRaw<{ slug: string; title: string }[]>`
+    SELECT slug, title FROM "Movie"
     WHERE lower(title) = ANY(${grams.map((c) => c.toLowerCase())}::text[])
       AND COALESCE("wikidataSitelinks", 0) >= ${MIN_FILM_SITELINKS}
     ORDER BY COALESCE("wikidataSitelinks", 0) DESC
     LIMIT ${MAX_FILMS}
   `;
-  return rows.map((r) => r.slug);
+  const lead = headlines[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return rows
+    .filter((row) => {
+      const title = row.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (!title) return false;
+      const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      // "Toy Story 5" is not Toy Story (1995), and "National Treasure 3"
+      // is not the 2004 film. A numbered continuation needs its own exact row;
+      // otherwise an old poster becomes a false claim about the new release.
+      return !new RegExp(`(?:^|\\s)${escaped}\\s+(?:\\d+|[ivxlcdm]+)(?:\\s|$)`, "i").test(lead);
+    })
+    .map((row) => row.slug);
 }
 
 interface History {
