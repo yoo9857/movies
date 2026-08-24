@@ -399,7 +399,7 @@ async function main() {
   for (const candidate of shortlist) {
     // A held or failed attempt is not one of the requested live pieces. Keep
     // walking the candidate queue until the publication target is met.
-    if ((PUBLISH ? published : written) >= COUNT) break;
+    if ((DRY || !PUBLISH ? written : published) >= COUNT) break;
     const query = storyQuery(candidate.topic);
     const news: Article[] = await latestNews(query, 8);
     if (news.length < MIN_OUTLETS) {
@@ -429,6 +429,10 @@ async function main() {
         `${films.length ? ` · films ${films.join(",")}` : ""} · ` +
         candidate.topic.slice(0, 70),
     );
+    // Reserve the whole coverage set now, not only after publication. Another
+    // headline in this run may describe the same event through a different
+    // outlet; sharing any of these story-query URLs makes it the same take.
+    for (const article of news) seen.urls.add(normalizeUrl(article.url));
     if (DRY) {
       written++;
       continue;
