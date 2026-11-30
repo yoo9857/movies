@@ -31,6 +31,17 @@ export function parseEngines(spec: string | undefined): Engine[] {
 
 const tail = (s: string) => s.trim().split("\n").slice(-3).join(" | ").slice(0, 300);
 
+/**
+ * Why a spawn produced no exit code. `status` is null when the process never
+ * started (ENOENT: the binary is not on PATH) or was killed (timeout), and
+ * "exit null" told nobody which — it hid a cron PATH problem on 2026-11-30.
+ */
+function failure(r: ReturnType<typeof spawnSync>): string {
+  if (r.error) return `${(r.error as NodeJS.ErrnoException).code ?? "error"}: ${r.error.message}`;
+  if (r.signal) return `killed by ${r.signal}`;
+  return tail(`${r.stderr ?? ""}\n${r.stdout ?? ""}`) || `exit ${r.status}`;
+}
+
 function runOnce(engine: Engine, prompt: string, timeoutMs: number, search: boolean): string {
   if (engine.kind === "codex") {
     const dir = mkdtempSync(path.join(tmpdir(), "model-"));
@@ -48,7 +59,7 @@ function runOnce(engine: Engine, prompt: string, timeoutMs: number, search: bool
           encoding: "utf8",
         },
       );
-      if (r.status !== 0) throw new Error(tail(`${r.stderr ?? ""}\n${r.stdout ?? ""}`) || `exit ${r.status}`);
+      if (r.status !== 0) throw new Error(failure(r));
       return readFileSync(out, "utf8");
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -62,7 +73,7 @@ function runOnce(engine: Engine, prompt: string, timeoutMs: number, search: bool
     env: engine.home ? { ...process.env, CLAUDE_CONFIG_DIR: engine.home } : process.env,
     encoding: "utf8",
   });
-  if (r.status !== 0) throw new Error(tail(`${r.stderr ?? ""}\n${r.stdout ?? ""}`) || `exit ${r.status}`);
+  if (r.status !== 0) throw new Error(failure(r));
   return r.stdout;
 }
 

@@ -41,6 +41,16 @@ if ! command -v node >/dev/null 2>&1; then
   export PATH="$NODE_BIN:$PATH"
 fi
 
+# codex and claude are global npm installs under one particular node version,
+# and the newest node is not necessarily it: on 2026-11-30 the block above
+# picked v24.21.0 while codex lives under v22.19.0, so every cron run failed
+# to spawn codex in ten milliseconds ("no model answered … exit null") while
+# the same command typed in a shell worked. Prefer the node that has codex.
+if ! command -v codex >/dev/null 2>&1; then
+  CODEX_PATH=$(ls -d "$HOME"/.nvm/versions/node/*/bin/codex 2>/dev/null | sort -V | tail -1)
+  if [ -n "${CODEX_PATH:-}" ]; then export PATH="$(dirname "$CODEX_PATH"):$PATH"; fi
+fi
+
 # ── one at a time ─────────────────────────────────────────────────
 # A run is six generations through `codex exec` plus six picture gathers, and it
 # has no fixed ceiling: the twelve-hour slot is a schedule, not a guarantee that
