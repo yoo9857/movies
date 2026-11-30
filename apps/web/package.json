@@ -17,6 +17,8 @@
     "topic": "tsx scripts/gather-topic.ts",
     "publish": "tsx scripts/publish-topic.ts",
     "news-lane": "tsx scripts/news-lane.ts",
+    "vera-lane": "tsx scripts/vera-lane.ts",
+    "codex-fill": "tsx scripts/codex-fill.ts",
     "publish-post": "tsx scripts/publish-post.ts",
     "blog-doctor": "tsx scripts/blog-doctor.ts",
     "deploy-check": "tsx scripts/deploy-check.ts",

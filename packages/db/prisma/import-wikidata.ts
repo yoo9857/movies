@@ -79,6 +79,19 @@ const FILM_TYPES = [
   "wd:Q226730", // silent film
 ].join(" ");
 
+/**
+ * A year as a date range, not `YEAR(?d) = n`.
+ *
+ * `YEAR()` has to be computed for every release date of every film before it
+ * can be compared, so the query service cannot use its date index; by
+ * 2026-11-30 that pushed the 2025 and 2026 chunks past the 60-second limit on
+ * every retry (504/502 four times running). A range over the typed literal is
+ * the same set of films and is answerable from the index.
+ */
+function yearRange(v: string, year: number): string {
+  return `FILTER(${v} >= "${year}-01-01T00:00:00Z"^^xsd:dateTime && ${v} < "${year + 1}-01-01T00:00:00Z"^^xsd:dateTime)`;
+}
+
 function query(year: number): string {
   return `
 SELECT ?film ?title ?imdb ?sitelinks
@@ -100,7 +113,7 @@ WHERE {
   # aggregated variable itself gave "A Few Good Men" a 1994 release date,
   # because that was the earliest date the 1994 chunk was allowed to see.
   ?film wdt:P577 ?date .
-  FILTER EXISTS { ?film wdt:P577 ?chunkDate . FILTER(YEAR(?chunkDate) = ${year}) }
+  FILTER EXISTS { ?film wdt:P577 ?chunkDate . ${yearRange("?chunkDate", year)} }
   ?film rdfs:label ?title . FILTER(LANG(?title) = "en")
   ?director rdfs:label ?directorName . FILTER(LANG(?directorName) = "en")
   OPTIONAL { ?film wdt:P2047 ?runtimeValue }
@@ -221,10 +234,49 @@ async function fetchYear(year: number, attempt = 1): Promise<Row[]> {
       await new Promise((r) => setTimeout(r, wait));
       return fetchYear(year, attempt + 1);
     }
+    if (res.status >= 500) {
+      console.warn(`   ${year}: WDQS gave up (HTTP ${res.status}) — asking QLever`);
+      return rowsFrom(await askQlever(query(year), year));
+    }
     throw new Error(`Wikidata HTTP ${res.status} for ${year}`);
   }
 
-  const json = (await res.json()) as { results: { bindings: Binding[] } };
+  return rowsFrom((await res.json()) as { results: { bindings: Binding[] } });
+}
+
+/**
+ * The same query against QLever's Wikidata mirror (same CC0 data, a different
+ * engine). Added 2026-11-30, when WDQS answered trivial queries in half a
+ * second but timed out every recent-year chunk of this one, four retries a
+ * year: the query is a join over every film on Wikidata, and WDQS's 60-second
+ * ceiling is the whole problem. QLever answered 2025 (1,215 films) in 3.5s.
+ * It wants its prefixes declared, and is sent a generic agent: the contact
+ * address in USER_AGENT is for Wikimedia, which asks for it, and nobody else.
+ */
+const QLEVER = "https://qlever.dev/api/wikidata";
+const QLEVER_PREFIXES = `PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+`;
+
+async function askQlever(sparql: string, year: number) {
+  const res = await fetch(QLEVER, {
+    method: "POST",
+    headers: {
+      Accept: "application/sparql-results+json",
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "CinePixo/0.1 (https://cinepixo.com) node-fetch",
+    },
+    body: new URLSearchParams({ query: `${QLEVER_PREFIXES}${sparql}` }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  if (!res.ok) throw new Error(`QLever HTTP ${res.status} for ${year}`);
+  return (await res.json()) as { results: { bindings: Binding[] } };
+}
+
+function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
   // Keyed by QID: a film with two IMDb ids on Wikidata (it happens) comes back
   // as two otherwise identical rows, and grouping cannot collapse what it groups
   // by. First one wins.
@@ -313,7 +365,7 @@ SELECT ?film ?sitelinks WHERE {
   VALUES ?filmType { ${FILM_TYPES} }
   ?film wdt:P31 ?filmType ; wdt:P345 ?imdb ; wdt:P57 ?director ; wikibase:sitelinks ?sitelinks .
   FILTER(?sitelinks >= ${MIN_SITELINKS})
-  FILTER EXISTS { ?film wdt:P577 ?chunkDate . FILTER(YEAR(?chunkDate) = ${year}) }
+  FILTER EXISTS { ?film wdt:P577 ?chunkDate . ${yearRange("?chunkDate", year)} }
 }
 `;
 }
