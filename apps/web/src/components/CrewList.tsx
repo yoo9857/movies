@@ -53,7 +53,7 @@ export function CrewList({
               <span key={c.id}>
                 {i > 0 && ", "}
                 {c.person ? (
-                  <Link
+                  <Link prefetch={false}
                     href={`/people/${c.person.slug}`}
                     className="transition-colors hover:text-accent"
                   >

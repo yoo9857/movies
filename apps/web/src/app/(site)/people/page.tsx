@@ -332,7 +332,7 @@ export default async function PeoplePage(props: {
             {total.toLocaleString("en-US")} {total === 1 ? "person" : "people"} credited
           </span>
           {(activeRole || activeLetter) && (
-            <Link
+            <Link prefetch={false}
               href="/people"
               className="ml-auto text-xs text-muted underline underline-offset-2 hover:text-foreground"
             >
@@ -343,7 +343,7 @@ export default async function PeoplePage(props: {
         <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Role</span>
           <div className="cx-rail flex gap-1.5 pb-1">
-            <Link
+            <Link prefetch={false}
               href={href({ role: null })}
               aria-current={!activeRole ? "true" : undefined}
               className={`${chip} ${!activeRole ? chipOn : chipOff}`}
@@ -353,7 +353,7 @@ export default async function PeoplePage(props: {
             {DEPARTMENTS.map((d) => {
               const on = d === activeRole;
               return (
-                <Link
+                <Link prefetch={false}
                   key={d}
                   href={href({ role: on ? null : d })}
                   aria-current={on ? "true" : undefined}
@@ -404,7 +404,7 @@ export default async function PeoplePage(props: {
             const on = initial === activeLetter;
             const n = counts.get(initial) ?? 0;
             return (
-              <Link
+              <Link prefetch={false}
                 key={initial}
                 href={href({ letter: on ? null : initial })}
                 aria-current={on ? "true" : undefined}
@@ -438,7 +438,7 @@ export default async function PeoplePage(props: {
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {listed.map((p) => (
-                <Link
+                <Link prefetch={false}
                   key={p.slug}
                   href={`/people/${p.slug}`}
                   className="rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted transition-colors hover:border-accent-dim hover:text-foreground"
@@ -452,7 +452,7 @@ export default async function PeoplePage(props: {
               <p className="mt-4 text-xs text-muted">
                 Showing the first {PER_LETTER.toLocaleString("en-US")} of{" "}
                 {(counts.get(activeLetter) ?? 0).toLocaleString("en-US")} under {activeLetter}. Use{" "}
-                <Link href="/search" className="text-accent hover:opacity-80">
+                <Link prefetch={false} href="/search" className="text-accent hover:opacity-80">
                   search
                 </Link>{" "}
                 for a name.

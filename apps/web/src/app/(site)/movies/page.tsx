@@ -338,7 +338,7 @@ export default async function MoviesPage(props: {
 
       {/* Editor's pick — asymmetric entry before the index */}
       {featured && featured.count > 0 && (
-        <Link
+        <Link prefetch={false}
           href={`/movies/${featured.slug}`}
           className="group relative mt-8 block overflow-hidden rounded-2xl border border-line"
         >
@@ -406,7 +406,7 @@ export default async function MoviesPage(props: {
         /* Credits-roll index — default view */
         <div className="mt-8 border-t border-line">
           {listed.map((m, i) => (
-            <Link
+            <Link prefetch={false}
               key={m.id}
               href={`/movies/${m.slug}`}
               className="group grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 border-b border-line py-3.5 pl-1 pr-2 transition-colors hover:bg-surface/60 sm:grid-cols-[3rem_minmax(0,1fr)_8rem_auto]"
@@ -454,7 +454,7 @@ export default async function MoviesPage(props: {
           aria-label="Pagination"
         >
           {page > 1 ? (
-            <Link
+            <Link prefetch={false}
               href={qs({ page: String(page - 1) })}
               className="text-muted transition-colors hover:text-foreground"
             >
@@ -467,7 +467,7 @@ export default async function MoviesPage(props: {
             {page} / {totalPages}
           </span>
           {page < totalPages ? (
-            <Link
+            <Link prefetch={false}
               href={qs({ page: String(page + 1) })}
               className="text-muted transition-colors hover:text-foreground"
             >

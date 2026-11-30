@@ -45,7 +45,7 @@ export default async function TogetherPage(props: { searchParams: Promise<{ a?: 
           Two names in, every film they share out — on screen or behind the camera, with each
           person&rsquo;s role — from CinePixo&rsquo;s credits records. For the partnerships that defined
           careers, see{" "}
-          <Link href="/craft-partnerships" className="text-accent hover:opacity-80">
+          <Link prefetch={false} href="/craft-partnerships" className="text-accent hover:opacity-80">
             who directors keep working with
           </Link>
           .
@@ -90,9 +90,9 @@ export default async function TogetherPage(props: { searchParams: Promise<{ a?: 
           ) : (
             <>
               <h2 className="text-xl font-semibold">
-                <Link href={`/people/${pa.slug}`} className="hover:text-accent">{pa.name}</Link>{" "}
+                <Link prefetch={false} href={`/people/${pa.slug}`} className="hover:text-accent">{pa.name}</Link>{" "}
                 <span className="text-muted">&amp;</span>{" "}
-                <Link href={`/people/${pb.slug}`} className="hover:text-accent">{pb.name}</Link>
+                <Link prefetch={false} href={`/people/${pb.slug}`} className="hover:text-accent">{pb.name}</Link>
                 <span className="ml-2 font-mono text-sm font-normal text-muted">
                   {films.length} film{films.length === 1 ? "" : "s"} together
                 </span>
@@ -103,7 +103,7 @@ export default async function TogetherPage(props: { searchParams: Promise<{ a?: 
                 <ul className="mt-3 divide-y divide-line border-y border-line">
                   {films.map((f) => (
                     <li key={f.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                      <Link href={`/movies/${f.slug}`} className="font-medium hover:text-accent">
+                      <Link prefetch={false} href={`/movies/${f.slug}`} className="font-medium hover:text-accent">
                         {f.title}
                         {f.year ? <span className="font-normal text-muted"> ({f.year})</span> : null}
                       </Link>

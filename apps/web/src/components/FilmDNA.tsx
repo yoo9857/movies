@@ -47,7 +47,7 @@ export async function FilmDNA({
               {JOB_LABEL[p.job] ?? p.job}
             </dt>
             <dd>
-              <Link href={`/people/${p.slug}`} className="hover:text-accent">
+              <Link prefetch={false} href={`/people/${p.slug}`} className="hover:text-accent">
                 {p.name}
               </Link>
             </dd>
@@ -63,11 +63,11 @@ export async function FilmDNA({
           <ul className="mt-2 space-y-1.5 text-sm">
             {dna.partnerships.map((p) => (
               <li key={`${p.director.slug}-${p.partner.slug}-${p.role}`}>
-                <Link href={`/people/${p.director.slug}`} className="hover:text-accent">
+                <Link prefetch={false} href={`/people/${p.director.slug}`} className="hover:text-accent">
                   {p.director.name}
                 </Link>{" "}
                 <span className="text-muted">×</span>{" "}
-                <Link href={`/people/${p.partner.slug}`} className="hover:text-accent">
+                <Link prefetch={false} href={`/people/${p.partner.slug}`} className="hover:text-accent">
                   {p.partner.name}
                 </Link>{" "}
                 <span className="text-muted">
@@ -81,7 +81,7 @@ export async function FilmDNA({
       )}
 
       <p className="mt-3 text-xs">
-        <Link href="/craft-partnerships" className="text-accent hover:opacity-80">
+        <Link prefetch={false} href="/craft-partnerships" className="text-accent hover:opacity-80">
           Every director partnership, by decade →
         </Link>
       </p>
@@ -94,7 +94,7 @@ export async function FilmDNA({
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {dna.related.map((f) => (
               <li key={f.slug}>
-                <Link
+                <Link prefetch={false}
                   href={`/movies/${f.slug}`}
                   className="group flex gap-3 rounded-lg border border-line p-2 hover:border-accent-dim"
                 >

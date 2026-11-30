@@ -77,7 +77,7 @@ export default async function CraftPartnershipsPage(props: {
           are the directors and {c.noun}s who made the most films together
           {decade ? ` in the ${decade}s` : ""} — three or more — counted from CinePixo&rsquo;s credits
           records, with every film listed. Looking for two particular people?{" "}
-          <Link href="/together" className="text-accent hover:opacity-80">
+          <Link prefetch={false} href="/together" className="text-accent hover:opacity-80">
             See what they made together
           </Link>
           .
@@ -86,7 +86,7 @@ export default async function CraftPartnershipsPage(props: {
 
       <nav aria-label="Craft" className="flex flex-wrap gap-2">
         {(Object.keys(CRAFTS) as CraftKey[]).map((k) => (
-          <Link
+          <Link prefetch={false}
             key={k}
             href={href(k, decade)}
             className={`rounded-full border px-3 py-1 text-sm ${
@@ -98,14 +98,14 @@ export default async function CraftPartnershipsPage(props: {
         ))}
       </nav>
       <nav aria-label="Decade" className="-mt-4 flex flex-wrap gap-1.5 font-mono text-xs">
-        <Link
+        <Link prefetch={false}
           href={href(craft, null)}
           className={`rounded px-2 py-0.5 ${decade == null ? "bg-accent text-black" : "text-muted hover:text-foreground"}`}
         >
           All time
         </Link>
         {DECADES.map((d) => (
-          <Link
+          <Link prefetch={false}
             key={d}
             href={href(craft, d)}
             className={`rounded px-2 py-0.5 ${decade === d ? "bg-accent text-black" : "text-muted hover:text-foreground"}`}
@@ -124,11 +124,11 @@ export default async function CraftPartnershipsPage(props: {
               <span className="font-mono text-2xl font-bold text-muted">{String(i + 1).padStart(2, "0")}</span>
               <div className="min-w-0">
                 <p className="text-lg font-semibold">
-                  <Link href={`/people/${r.director.slug}`} className="hover:text-accent">
+                  <Link prefetch={false} href={`/people/${r.director.slug}`} className="hover:text-accent">
                     {r.director.name}
                   </Link>{" "}
                   <span className="text-muted">×</span>{" "}
-                  <Link href={`/people/${r.partner.slug}`} className="hover:text-accent">
+                  <Link prefetch={false} href={`/people/${r.partner.slug}`} className="hover:text-accent">
                     {r.partner.name}
                   </Link>
                 </p>
@@ -140,7 +140,7 @@ export default async function CraftPartnershipsPage(props: {
                   {r.films.map((f, j) => (
                     <span key={f.slug}>
                       {j > 0 && <span className="text-muted"> · </span>}
-                      <Link href={`/movies/${f.slug}`} className="hover:text-accent">
+                      <Link prefetch={false} href={`/movies/${f.slug}`} className="hover:text-accent">
                         {f.title}
                       </Link>
                       {f.year ? <span className="text-muted"> ({f.year})</span> : null}

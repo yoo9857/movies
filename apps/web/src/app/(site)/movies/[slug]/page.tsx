@@ -425,7 +425,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               {metaLine}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link
+              <Link prefetch={false}
                 href={`/write`}
                 className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90"
               >
@@ -553,7 +553,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             <section className="mt-9">
               <SectionHead
                 action={
-                  <Link href="/topics" className="font-mono text-[10px] text-muted hover:text-accent">
+                  <Link prefetch={false} href="/topics" className="font-mono text-[10px] text-muted hover:text-accent">
                     the taxonomy ↗
                   </Link>
                 }
@@ -563,7 +563,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               <ul className="mt-3 space-y-3">
                 {topics.map((t) => (
                   <li key={t.slug} className="text-sm leading-relaxed">
-                    <Link
+                    <Link prefetch={false}
                       href={`/topics/${t.slug}`}
                       className="font-semibold transition-colors hover:text-accent"
                     >
@@ -717,7 +717,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           <SectionHead>{movie.collectionName ?? "Series"}</SectionHead>
           <div className="cx-rail mt-3">
             {seriesEntries.map((s) => (
-              <Link key={s.id} href={`/movies/${s.slug}`} className="group w-28">
+              <Link prefetch={false} key={s.id} href={`/movies/${s.slug}`} className="group w-28">
                 <Poster
                   path={s.posterPath}
                   image={s.image}
@@ -745,7 +745,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           action={
             // Preselect this film — arriving from its own page and still having
             // to find it in the picker is a step nobody should take twice.
-            <Link
+            <Link prefetch={false}
               href={`/write?movie=${movie.id}`}
               className="text-sm text-accent hover:opacity-80"
             >
@@ -769,7 +769,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
         <section>
           <SectionHead
             action={
-              <Link href="/blog" className="text-sm text-accent hover:opacity-80">
+              <Link prefetch={false} href="/blog" className="text-sm text-accent hover:opacity-80">
                 The blog →
               </Link>
             }
@@ -790,7 +790,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           <SectionHead>More like this</SectionHead>
           <div className="cx-rail mt-3">
             {similar.map((m) => (
-              <Link key={m.id} href={`/movies/${m.slug}`} className="group w-28">
+              <Link prefetch={false} key={m.id} href={`/movies/${m.slug}`} className="group w-28">
                 <Poster
                   path={m.posterPath}
                   image={m.image}
