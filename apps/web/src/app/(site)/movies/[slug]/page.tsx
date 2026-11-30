@@ -236,14 +236,20 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
   // imports, mostly without posters — and it passed only the TMDB path, which
   // `Poster` has ignored since 2026-07-31, so even films with artwork rendered
   // as blank house cards (reported 2026-11-30 on /movies/possible-love-2026).
+  //
+  // A film with no genre at all (that one: Wikidata lists none) falls back to
+  // films sharing its cast — the people are the one thing every row has.
+  const castIds = genres.length > 0 ? [] : movie.cast.flatMap((c) => (c.personId ? [c.personId] : []));
   const similar =
-    genres.length > 0
+    genres.length > 0 || castIds.length > 0
       ? (
           await prisma.movie.findMany({
             where: {
               NOT: { id: movie.id },
-              genres: { hasSome: genres },
               image: { not: null },
+              ...(genres.length > 0
+                ? { genres: { hasSome: genres } }
+                : { cast: { some: { personId: { in: castIds } } } }),
             },
             orderBy: [{ wikidataSitelinks: { sort: "desc", nulls: "last" } }],
             select: {
