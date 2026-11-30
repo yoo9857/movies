@@ -119,8 +119,13 @@ export async function suggestPeople(raw: string, limit = 8): Promise<PersonHit[]
   if (q.length < 2) return [];
   return prisma.$queryRaw<PersonHit[]>`
     WITH cand AS (
+      -- A short query matches thousands ("ma"); the 300 that get counted must
+      -- be the likely ones, not the first the index returns — on 2026-11-30
+      -- "ma" offered Mark Watters and no Matt Damon. Having our portrait and
+      -- an English article is a cheap, already-stored proxy for being known.
       SELECT id, slug, name FROM "Person"
       WHERE name ILIKE ${`${q}%`} OR name ILIKE ${`% ${q}%`} OR name ILIKE ${`%-${q}%`}
+      ORDER BY (image IS NOT NULL) DESC, ("wikipediaUrl" IS NOT NULL) DESC
       LIMIT 300
     ),
     credits AS (
@@ -154,8 +159,13 @@ export async function findPerson(input: string): Promise<PersonHit | null> {
     const p = await prisma.person.findUnique({ where: { slug: v }, select: { id: true, slug: true, name: true } });
     if (p) return { ...p, credits: 0, knownFor: "" };
   }
-  const [best] = await suggestPeople(v, 1);
-  return best ?? null;
+  // Typed text decides on its own only when it is unambiguous: the exact name,
+  // or long enough to mean someone. "ma" silently became Mark Watters on the
+  // first try; a short fragment now gets the "did you mean" list instead.
+  const q = cleanQuery(v);
+  const [best] = await suggestPeople(q, 1);
+  if (!best) return null;
+  return best.name.toLowerCase() === q.toLowerCase() || q.length >= 5 ? best : null;
 }
 
 export interface SharedFilm extends FilmRef {
