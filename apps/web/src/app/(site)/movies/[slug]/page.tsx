@@ -388,7 +388,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
     <article className="space-y-12">
       <JsonLd data={jsonLd} />
       {/* ① Backdrop hero — full bleed, rises behind the nav, lit like a screen */}
-      <header className="relative -mt-[8.25rem] left-1/2 w-screen -translate-x-1/2 sm:-mt-[5.5rem]">
+      <header className="relative -mt-[8.25rem] left-1/2 w-screen -translate-x-1/2 lg:-mt-[5.5rem]">
         <div className="cx-beam relative min-h-[22rem] overflow-hidden sm:min-h-[28rem]">
           {movie.image ? (
             // Our own artwork, blurred up to backdrop duty — posters are

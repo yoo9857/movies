@@ -265,7 +265,7 @@ export default async function HomePage() {
              Height is capped so the rail below always peeks above the fold:
              cinema atmosphere AND a visible "there's more down there". ── */}
       {billboard ? (
-        <section className="relative -mt-[8.25rem] left-1/2 w-screen -translate-x-1/2 sm:-mt-[5.5rem]">
+        <section className="relative -mt-[8.25rem] left-1/2 w-screen -translate-x-1/2 lg:-mt-[5.5rem]">
           <div className="cx-beam relative flex min-h-[clamp(30rem,68vh,40rem)] flex-col justify-end overflow-hidden">
             <BillboardMedia
               image={billboard.movie.image}
@@ -283,7 +283,7 @@ export default async function HomePage() {
                 was the "long headline gets clipped top and bottom" bug. The
                 clamps are the second half of the fix: three lines of headline
                 and two of excerpt is a billboard, more is a review page. */}
-            <div className="relative mx-auto w-full max-w-5xl px-4 pb-14 pt-[9.5rem] sm:pt-[7rem]">
+            <div className="relative mx-auto w-full max-w-5xl px-4 pb-14 pt-[9.5rem] lg:pt-[7rem]">
               <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
                 Featured review
               </p>

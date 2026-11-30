@@ -235,7 +235,7 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
 
       {/* ── Backdrop hero — our own artwork only, blurred to backdrop duty ── */}
       {movie.image && (
-        <div className="relative -mt-[8.25rem] left-1/2 mb-8 w-screen -translate-x-1/2 sm:-mt-[5.5rem]">
+        <div className="relative -mt-[8.25rem] left-1/2 mb-8 w-screen -translate-x-1/2 lg:-mt-[5.5rem]">
           <div className="cx-beam relative h-56 overflow-hidden sm:h-72">
             <Image
               src={movie.image}

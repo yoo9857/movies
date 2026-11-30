@@ -15,7 +15,8 @@ const NAV = [
   // The credits tools: what fans ask that a filmography cannot answer.
   { href: "/craft-partnerships", label: "Partnerships" },
   { href: "/critics", label: "Critics" },
-  { href: "/stats", label: "Stats" },
+  // Stats lives in the footer: with Partnerships added, eight items plus the
+  // search box no longer fit 1024px and "Off Camera" broke onto two lines.
 ];
 
 export async function SiteHeader() {
@@ -40,10 +41,11 @@ export async function SiteHeader() {
               Cine<span className="text-accent">Pixo</span>
             </span>
           </Link>
-          {/* On phones these move to the second row so nothing gets squeezed */}
-          <nav className="hidden items-center gap-5 text-sm text-muted sm:flex">
+          {/* Below lg these move to the second row so nothing gets squeezed —
+              a label must never wrap ("Off Camera" did, on 2026-11-30). */}
+          <nav className="hidden items-center gap-4 text-sm text-muted lg:flex">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="hover:text-foreground transition-colors">
+              <Link key={n.href} href={n.href} className="whitespace-nowrap hover:text-foreground transition-colors">
                 {n.label}
               </Link>
             ))}
@@ -57,7 +59,7 @@ export async function SiteHeader() {
               maxLength={100}
               placeholder="Search…"
               aria-label="Search"
-              className="w-44 rounded-lg border border-line bg-background/60 px-3 py-1.5 text-sm outline-none transition-colors placeholder:text-muted focus:border-accent"
+              className="w-36 rounded-lg border border-line bg-background/60 px-3 py-1.5 text-sm outline-none transition-colors placeholder:text-muted focus:border-accent xl:w-44"
             />
           </form>
           <Link
@@ -98,9 +100,9 @@ export async function SiteHeader() {
       </div>
 
       {/* Phone nav row — scrolls sideways if the labels ever outgrow the width */}
-      <nav className="flex gap-5 overflow-x-auto border-t border-line/60 px-4 py-2 text-sm text-muted sm:hidden">
+      <nav className="flex gap-5 overflow-x-auto border-t border-line/60 px-4 py-2 text-sm text-muted lg:hidden">
         {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className="shrink-0 hover:text-foreground">
+          <Link key={n.href} href={n.href} className="shrink-0 whitespace-nowrap hover:text-foreground">
             {n.label}
           </Link>
         ))}
