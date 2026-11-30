@@ -80,6 +80,12 @@ export async function FilmDNA({
         </div>
       )}
 
+      <p className="mt-3 text-xs">
+        <Link href="/craft-partnerships" className="text-accent hover:opacity-80">
+          Every director partnership, by decade →
+        </Link>
+      </p>
+
       {dna.related.length > 0 && (
         <div className="mt-6">
           <h3 className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">

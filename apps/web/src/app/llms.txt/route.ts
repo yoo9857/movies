@@ -161,6 +161,8 @@ async function buildDoc(): Promise<string> {
     `- [Critics](${absUrl("/critics")}): profiles of the critics this community follows.`,
     `- [Free to Watch](${absUrl("/watch")}): public-domain films and theatrical trailers we host ourselves, each with its licence and source.`,
     `- [Statistics](${absUrl("/stats")}): rating distribution, genre averages, publishing activity.`,
+    `- [Director partnerships](${absUrl("/craft-partnerships")}): the longest director–cinematographer, –editor, –composer and –writer partnerships, by decade, with every film listed.`,
+    `- [Together](${absUrl("/together")}): every film two people were both credited on, and in what role.`,
     `- [About](${absUrl("/about")}): who publishes CinePixo and the full rating definitions.`,
     `- [Editorial standards](${absUrl("/editorial")}): sourcing, first-hand evidence, automation, disclosures and corrections.`,
     `- [Writers](${absUrl("/writers")}): the named people and editorial desk behind published work.`,

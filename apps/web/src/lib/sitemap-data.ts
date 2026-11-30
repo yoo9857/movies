@@ -415,6 +415,10 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         // the one listing whose contents exist nowhere else on the web as a set.
         { url: absUrl("/watch"), lastModified: movie?.updatedAt, changeFrequency: "weekly", priority: 0.7 },
         { url: absUrl("/stats"), lastModified: review?.updatedAt, changeFrequency: "weekly", priority: 0.5 },
+        // The credits tools — their bare pages only; every filter or name pair
+        // is noindex with the bare page as canonical.
+        { url: absUrl("/craft-partnerships"), lastModified: movie?.updatedAt, changeFrequency: "weekly", priority: 0.7 },
+        { url: absUrl("/together"), lastModified: new Date("2026-11-30T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
         { url: absUrl("/about"), lastModified: critic?.updatedAt, changeFrequency: "monthly", priority: 0.6 },
         { url: absUrl("/editorial"), lastModified: new Date("2026-08-22T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
         // The pages an ad network, a rights holder or a regulator looks for

@@ -12,6 +12,8 @@ const NAV = [
   { href: "/movies", label: "Movies" },
   { href: "/people", label: "People" },
   { href: "/topics", label: "Topics" },
+  // The credits tools: what fans ask that a filmography cannot answer.
+  { href: "/craft-partnerships", label: "Partnerships" },
   { href: "/critics", label: "Critics" },
   { href: "/stats", label: "Stats" },
 ];
