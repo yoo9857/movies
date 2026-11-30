@@ -283,7 +283,11 @@ async function main() {
   for (const film of films) {
     const notes = await fillOne(film);
     log(`  ${film.slug} · ${notes.join(" · ")}`);
-    if (!DRY) {
+    // A run where the model never answered says nothing about the film, so it
+    // must not cost the film its next 30 days — the first cron run failed to
+    // spawn codex and would otherwise have parked fifteen films for a month.
+    const modelFailed = notes.length === 1 && notes[0].startsWith("model:");
+    if (!DRY && !modelFailed) {
       state[film.slug] = new Date().toISOString();
       writeState(state);
     }
