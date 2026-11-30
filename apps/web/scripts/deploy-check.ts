@@ -59,6 +59,49 @@ const contains = (...needles: string[]) => (body: string) => {
   return missing.length === 0 ? null : `missing ${missing.map((m) => `"${m}"`).join(", ")}`;
 };
 
+/**
+ * Do the stored pictures the pages point at actually load?
+ *
+ * Every page here answered 200 while a quarter of the August posters 404'd
+ * (found 2026-11-30): the poster lanes on 2026-08-03 wrote keys without the
+ * bucket's `cinepixo/` prefix, so the URL and the object disagreed and every
+ * surface check stayed green. So this reads the image URLs out of the pages
+ * readers land on most — the newest films, the library, a film page's rails —
+ * and asks the bucket for each one. `repair-storage-prefix.ts` is the fix.
+ */
+async function checkPictureSample(): Promise<{ checked: number; failures: string[] }> {
+  const pages = ["/", "/movies", "/movies?sort=year", "/movies/the-shawshank-redemption-1994"];
+  const urls = new Set<string>();
+  for (const page of pages) {
+    try {
+      const html = await (
+        await fetch(`${BASE}${page}`, {
+          headers: { "User-Agent": "CinePixo-deploy-check/1.0" },
+          signal: AbortSignal.timeout(30_000),
+        })
+      ).text();
+      for (const m of html.matchAll(/https:\/\/[a-z0-9.-]+\.linodeobjects\.com\/[^"'\s&)\\]+\.(?:webp|jpe?g|png)/g)) {
+        urls.add(m[0]);
+      }
+    } catch {
+      /* the surface checks report an unreachable page */
+    }
+  }
+  const sample = [...urls].slice(0, 60);
+  const failures: string[] = [];
+  await Promise.all(
+    sample.map(async (u) => {
+      try {
+        const res = await fetch(u, { method: "HEAD", signal: AbortSignal.timeout(20_000) });
+        if (!res.ok) failures.push(`stored image answers ${res.status}: ${u}`);
+      } catch {
+        failures.push(`stored image unreachable: ${u}`);
+      }
+    }),
+  );
+  return { checked: sample.length, failures };
+}
+
 /** The newest published post, as a site-relative path. */
 async function newestPost(): Promise<string | null> {
   const res = await fetch(`${BASE}/sitemaps/blog.xml`, {
@@ -371,6 +414,7 @@ async function main() {
     CHECKS.map(async (c) => ({ check: c, problem: await run(c) })),
   );
   const people = await checkPeopleSample();
+  const pictures = await checkPictureSample();
 
   let failed = 0;
   for (const { check, problem } of results) {
@@ -390,6 +434,13 @@ async function main() {
   } else {
     failed += people.failures.length;
     for (const problem of people.failures) console.log(`  FAIL  ${problem}`);
+  }
+
+  if (pictures.failures.length === 0) {
+    console.log(`  ok    picture sample (${pictures.checked} stored images load)`);
+  } else {
+    failed += pictures.failures.length;
+    for (const problem of pictures.failures) console.log(`  FAIL  ${problem}`);
   }
 
   console.log(`\n${results.length - surfaceFailed}/${results.length} fixed surfaces good; ${people.checked} person pages sampled`);
