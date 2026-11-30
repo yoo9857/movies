@@ -1,6 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import { POST_CATEGORY_LABELS, POST_FORMAT_LABELS } from "@cinepixo/shared";
 import { markdownResponse, notFoundMarkdown, postToMarkdown } from "@/lib/markdown-export";
+import { isArchivedPost } from "@/lib/news-archive";
 
 // Served at /blog/{slug}.md via the rewrite in next.config.ts. A route handler,
 // so — unlike the streamed page — a missing slug is a real 404.
@@ -49,6 +50,6 @@ export async function GET(
         year: m.movie.releaseDate ? m.movie.releaseDate.getUTCFullYear() : null,
       })),
     }),
-    { canonicalPath: `/blog/${post.slug}` },
+    { canonicalPath: `/blog/${post.slug}`, noIndex: isArchivedPost(post) },
   );
 }

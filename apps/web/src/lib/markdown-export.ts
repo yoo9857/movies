@@ -795,7 +795,11 @@ export function criticToMarkdown(critic: CriticExport): string {
  */
 export function markdownResponse(
   body: string,
-  { maxAge = 600, canonicalPath }: { maxAge?: number; canonicalPath?: string } = {},
+  {
+    maxAge = 600,
+    canonicalPath,
+    noIndex = false,
+  }: { maxAge?: number; canonicalPath?: string; noIndex?: boolean } = {},
 ): Response {
   return new Response(body, {
     headers: {
@@ -803,7 +807,9 @@ export function markdownResponse(
       // `nosniff` is already set globally in next.config.ts.
       "Content-Type": "text/markdown; charset=utf-8",
       "Cache-Control": `public, max-age=${maxAge}, stale-while-revalidate=86400`,
-      "X-Robots-Tag": "index, follow",
+      // A rendition says what its page says: an archived post is noindex in
+      // HTML, so its Markdown twin must not be the copy that gets indexed.
+      "X-Robots-Tag": noIndex ? "noindex, follow" : "index, follow",
       ...(canonicalPath
         ? { Link: `<${SITE_URL}${canonicalPath}>; rel="canonical"` }
         : {}),

@@ -28,6 +28,7 @@ import { ShareRow } from "@/components/review/ShareRow";
 import { PostRow } from "@/components/blog/PostRow";
 import { BLOG_FEED } from "../page";
 import { isAdmin } from "@/lib/auth";
+import { isArchivedPost } from "@/lib/news-archive";
 import {
   absUrl,
   blogNode,
@@ -271,7 +272,9 @@ export async function generateMetadata(props: {
     // Belt and braces. Only an admin can load a draft at all, but a preview URL
     // pasted into a chat window is exactly how an unfinished claim about a real
     // person gets indexed.
-    noIndex: draft,
+    // The news archive (`lib/news-archive.ts`) stays readable and linked, but is
+    // not what the site offers search engines.
+    noIndex: draft || isArchivedPost(post),
     description:
       post.dek ?? `${author} on ${POST_CATEGORY_LABELS[post.category].toLowerCase()}, for CinePixo.`,
     ogType: "article",
@@ -741,7 +744,9 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
               </nav>
               {/* Under the contents, never inside the article column — the reader
                   reaches the writing before anything sold. */}
-              <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RAIL ?? ""} height={600} />
+              {!isArchivedPost(post) && (
+                <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RAIL ?? ""} height={600} />
+              )}
             </div>
           </aside>
         )}

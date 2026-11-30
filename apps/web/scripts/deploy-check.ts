@@ -73,6 +73,25 @@ async function newestPost(): Promise<string | null> {
 }
 
 /**
+ * The newest indexable article of either kind: a post if the blog sitemap has
+ * one, else the newest review. Since 2026-11-30 every pre-existing post is in
+ * the noindexed news archive (`lib/news-archive.ts`), so the blog sitemap can
+ * be empty — and a review carries the same ad slot and the same Markdown
+ * rendition, so the checks keep a page to stand on.
+ */
+async function newestArticle(): Promise<string | null> {
+  const post = await newestPost();
+  if (post) return post;
+  const res = await fetch(`${BASE}/sitemaps/reviews.xml`, {
+    headers: { "User-Agent": "CinePixo-deploy-check/1.0" },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) return null;
+  const loc = /<loc>([^<]+\/reviews\/[^<]+)<\/loc>/.exec(await res.text())?.[1];
+  return loc ? new URL(loc).pathname : null;
+}
+
+/**
  * An article carries a real ad unit.
  *
  * The loader script on `/` proves the *account* reached the page. It does not
@@ -192,7 +211,9 @@ const CHECKS: Check[] = [
   },
   { path: "/robots.txt", expect: contains("Sitemap:", "Disallow: /admin") },
   { path: "/sitemap.xml", expect: contains("<sitemapindex", "/sitemaps/blog") },
-  { path: "/sitemaps/blog.xml", expect: contains("<urlset", "/blog/") },
+  // Only the shape: the news archive is out of this file, so it is legitimately
+  // empty until a post is published under the new desk.
+  { path: "/sitemaps/blog.xml", expect: contains("<urlset") },
   { path: "/sitemaps/people.xml", expect: contains("<urlset", "/people/") },
   { path: "/feed.xml", expect: contains("<rss", "rel=\"self\"") },
   { path: "/feed.json", expect: contains("\"version\"", "jsonfeed") },
@@ -202,8 +223,8 @@ const CHECKS: Check[] = [
   // The machine-readable half of the site: a rendition exists, and it is
   // advertised twice, at a URL a client can actually reach.
   {
-    path: "the newest post's markdown rendition",
-    resolve: newestPost,
+    path: "the newest article's markdown rendition",
+    resolve: newestArticle,
     expect: markdownAlternate,
   },
   { path: "/critics/jonathan-rosenbaum", expect: markdownAlternate },
@@ -218,8 +239,8 @@ const CHECKS: Check[] = [
   // absence means a build lost it, which is exactly the silent failure the rest
   // of this script exists for.
   {
-    path: "the newest post's ad unit",
-    resolve: newestPost,
+    path: "the newest article's ad unit",
+    resolve: newestArticle,
     expect: adUnitOnArticle,
     optional: true,
   },

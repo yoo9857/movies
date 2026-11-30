@@ -51,10 +51,20 @@ export const metadata: Metadata = pageMetadata({
  * `unstable_cache` serializes through JSON, so anything date-shaped comes back a
  * string; consumers re-wrap with `new Date()` where they need a year.
  */
+//
+// The rail used to be the newest *imports* — whatever the last Wikidata pass
+// happened to add, mostly films with no artwork, each captioned "review it
+// first". On the front page that read as a database dump (2026-11-30, while
+// AdSense was refusing the site for low-value content). It is now the newest
+// films actually in cinemas or out, that have a picture to show.
 const libraryRail = unstable_cache(
   () =>
     prisma.movie.findMany({
-      orderBy: { createdAt: "desc" },
+      where: {
+        image: { not: null },
+        releaseDate: { lte: new Date(), gte: new Date(Date.now() - 2 * 365 * 86_400_000) },
+      },
+      orderBy: [{ releaseDate: "desc" }, { wikidataSitelinks: "desc" }],
       take: 12,
       select: {
         id: true,
@@ -67,7 +77,7 @@ const libraryRail = unstable_cache(
         reviews: { where: { status: "PUBLISHED" }, select: { rating: true } },
       },
     }),
-  ["home-library-rail"],
+  ["home-library-rail-released"],
   { revalidate: 300 },
 );
 
@@ -146,8 +156,23 @@ const reviewSelect = {
   },
 } as const;
 
+const postSelect = {
+  slug: true,
+  title: true,
+  dek: true,
+  category: true,
+  format: true,
+  publishedAt: true,
+  image: true,
+  imageAlt: true,
+  author: { select: { username: true, displayName: true } },
+} as const;
+
+/** After this long without a new post, the front page stops leading with news. */
+const STALE_NEWS_DAYS = 30;
+
 export default async function HomePage() {
-  const [latest, posts, shelf, topRated, critics, counts] = await Promise.all([
+  const [latest, newestPosts, evergreenPosts, shelf, topRated, critics, counts] = await Promise.all([
     prisma.review.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { publishedAt: "desc" },
@@ -158,17 +183,14 @@ export default async function HomePage() {
       where: { status: "PUBLISHED" },
       orderBy: { publishedAt: "desc" },
       take: 4,
-      select: {
-        slug: true,
-        title: true,
-        dek: true,
-        category: true,
-        format: true,
-        publishedAt: true,
-        image: true,
-        imageAlt: true,
-        author: { select: { username: true, displayName: true } },
-      },
+      select: postSelect,
+    }),
+    // The shelves whose pieces do not expire: craft, arguments, what to watch.
+    prisma.post.findMany({
+      where: { status: "PUBLISHED", category: { in: ["CRAFT", "ISSUE", "WATCHLIST"] } },
+      orderBy: { publishedAt: "desc" },
+      take: 4,
+      select: postSelect,
     }),
     libraryRail(),
     topRatedRail(),
@@ -184,7 +206,21 @@ export default async function HomePage() {
     latest.find((r) => r.movie.image) ??
     latest[0] ??
     null;
-  const lead = latest.find((r) => r !== billboard && r.excerpt) ?? null;
+  // "The week's read" quotes its excerpt as a pull quote, so the excerpt has to
+  // be a sentence. On 2026-11-30 it was a member's one-emoji review — the
+  // review stays published (a person wrote it), it just is not the quote the
+  // front page leads its editorial spread with.
+  const lead =
+    latest.find(
+      (r) => r !== billboard && (r.excerpt?.replace(/[^\p{L}]/gu, "").length ?? 0) >= 40,
+    ) ?? null;
+  // A news shelf whose newest item is two months old tells a visitor the site
+  // stopped. When the news has gone quiet, lead with the pieces that keep.
+  const newsAge = newestPosts[0]?.publishedAt
+    ? Date.now() - new Date(newestPosts[0].publishedAt).getTime()
+    : Infinity;
+  const posts =
+    newsAge > STALE_NEWS_DAYS * 86_400_000 && evergreenPosts.length > 0 ? evergreenPosts : newestPosts;
   const railReviews = latest.filter((r) => r !== billboard && r !== lead).slice(0, 10);
 
   const [reviewCount, movieCount, criticCount, memberCount] = counts;

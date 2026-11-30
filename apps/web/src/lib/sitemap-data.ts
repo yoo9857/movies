@@ -19,6 +19,7 @@
  */
 import { prisma } from "@cinepixo/db";
 import { postCategorySlug } from "@cinepixo/shared";
+import { NEWS_ARCHIVE_BEFORE } from "@/lib/news-archive";
 import { bodyPictureUrls } from "@/lib/post-visuals";
 import { absUrl, backdropUrl, posterUrl } from "@/lib/seo";
 
@@ -80,12 +81,12 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       }));
     }
     case "blog": {
-      // Every published post, with no threshold to clear. Unlike a film or a
-      // person, a post is not a database row with a page around it — it does not
-      // exist until someone writes it, so there is no thin-page problem to
-      // filter for here.
+      // Every published post outside the news archive. A post is not a database
+      // row with a page around it, so there is no thin-page threshold — but the
+      // archived news rewrites are `noindex` (`lib/news-archive.ts`), and a
+      // sitemap that submits a noindex URL contradicts itself.
       const posts = await prisma.post.findMany({
-        where: { status: "PUBLISHED" },
+        where: { status: "PUBLISHED", publishedAt: { gte: NEWS_ARCHIVE_BEFORE } },
         orderBy: { updatedAt: "desc" },
         select: { slug: true, updatedAt: true, image: true, content: true },
       });
