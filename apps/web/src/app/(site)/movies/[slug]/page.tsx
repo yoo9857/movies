@@ -9,6 +9,7 @@ import { BoxOfficeBand } from "@/components/BoxOfficeBand";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CastRail } from "@/components/CastRail";
 import { CrewList } from "@/components/CrewList";
+import { FilmDNA } from "@/components/FilmDNA";
 import { FreeFilmPlayer } from "@/components/FreeFilmPlayer";
 import { JsonLd } from "@/components/JsonLd";
 import { Poster } from "@/components/Poster";
@@ -519,6 +520,11 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               .
             </p>
           )}
+          {/* Film DNA — directly under the synopsis, where a reader lands: the
+              crew fingerprint, recurring partnerships, and films made by the
+              same people, each with its evidence. Renders nothing when fewer
+              than three departments are credited. */}
+          <FilmDNA movieId={movie.id} collectionName={movie.collectionName ?? null} />
           {/* Ours before the imported: the axes this film sits on, each with
               the sentence that put it there. A film page that showed only TMDB
               keywords was linking out to nothing and arguing nothing. */}
