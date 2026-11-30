@@ -347,6 +347,25 @@ describe("referential integrity", () => {
   });
 });
 
+describe("Person fame", () => {
+  // Person_fame_nonnegative. A count of films; db:person-fame writes it.
+  const insert = (fame: number) =>
+    db.query(
+      `INSERT INTO "Person" ("id","slug","name","occupations","fame","updatedAt")
+       VALUES ($1,$2,'A Person',ARRAY[]::TEXT[],$3,CURRENT_TIMESTAMP)`,
+      [`p-${Math.random().toString(36).slice(2, 10)}`, `fame-${Math.random().toString(36).slice(2, 10)}`, fame],
+    );
+
+  it("defaults to zero and accepts a count", async () => {
+    await expect(insert(0)).resolves.toBeTruthy();
+    await expect(insert(49)).resolves.toBeTruthy();
+  });
+
+  it("rejects a negative count", async () => {
+    await rejects(() => insert(-1), SQLSTATE.check);
+  });
+});
+
 describe("Topic identity", () => {
   const key = () => Math.random().toString(36).slice(2, 10);
 

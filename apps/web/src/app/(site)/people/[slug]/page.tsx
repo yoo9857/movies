@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { FrequentCollaborators } from "@/components/FrequentCollaborators";
 import { JsonLd } from "@/components/JsonLd";
 import { PersonPortrait } from "@/components/PersonPortrait";
 import { Poster } from "@/components/Poster";
@@ -621,6 +622,10 @@ export default async function PersonPage(props: { params: Promise<{ slug: string
           )}
 
           <PersonStats films={ratedFilms} />
+
+          {/* Who they keep working with — before the filmography, because it is
+              the question the filmography raises and does not answer. */}
+          <FrequentCollaborators personId={person.id} slug={person.slug} name={person.name} />
 
           {/* Filmography as a table: year, film, what they did, what it scored.
               A poster rail looked handsome and answered none of those. */}

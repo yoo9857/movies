@@ -260,6 +260,11 @@ model Person {
   deathPlace String?
   /// Occupations as labels ("film director", "screenwriter"), from Wikidata.
   occupations String[]
+  /// How many widely documented films (Wikipedia in 30+ languages) they are
+  /// credited on, cast or crew. A stored ranking signal for name suggestions:
+  /// computed live it took 2.8 s for "ma", and raw credit counts put prolific
+  /// session composers above Martin Scorsese. Refreshed by `db:person-fame`.
+  fame        Int      @default(0)
   /// Off-site profiles for schema.org sameAs — identity claims, so real ones only.
   links     Json?
 

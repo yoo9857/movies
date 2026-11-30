@@ -29,6 +29,7 @@
     "write-reviews": "tsx prisma/write-reviews.ts",
     "write-posts": "tsx prisma/write-posts.ts",
     "import-wikidata-sitelinks": "tsx prisma/import-wikidata-sitelinks.ts",
+    "person-fame": "tsx prisma/compute-person-fame.ts",
     "person-notes": "tsx prisma/write-person-notes.ts",
     "person-bios": "tsx prisma/write-person-bios.ts",
     "migrate-uploads": "tsx prisma/migrate-uploads-to-bucket.ts",

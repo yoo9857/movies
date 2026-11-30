@@ -119,13 +119,14 @@ export async function suggestPeople(raw: string, limit = 8): Promise<PersonHit[]
   if (q.length < 2) return [];
   return prisma.$queryRaw<PersonHit[]>`
     WITH cand AS (
-      -- A short query matches thousands ("ma"); the 300 that get counted must
-      -- be the likely ones, not the first the index returns — on 2026-11-30
-      -- "ma" offered Mark Watters and no Matt Damon. Having our portrait and
-      -- an English article is a cheap, already-stored proxy for being known.
-      SELECT id, slug, name FROM "Person"
+      -- A short query matches thousands ("ma": 19k); the 300 that get counted
+      -- must be the likely ones, not the first the index returns — on
+      -- 2026-11-30 "ma" offered Mark Watters and no Matt Damon. fame (credits
+      -- on widely documented films, stored by db:person-fame) puts Scorsese,
+      -- Matt Damon and Mark Wahlberg first; portrait and article break ties.
+      SELECT id, slug, name, fame FROM "Person"
       WHERE name ILIKE ${`${q}%`} OR name ILIKE ${`% ${q}%`} OR name ILIKE ${`%-${q}%`}
-      ORDER BY (image IS NOT NULL) DESC, ("wikipediaUrl" IS NOT NULL) DESC
+      ORDER BY fame DESC, (image IS NOT NULL) DESC, ("wikipediaUrl" IS NOT NULL) DESC
       LIMIT 300
     ),
     credits AS (
@@ -145,7 +146,7 @@ export async function suggestPeople(raw: string, limit = 8): Promise<PersonHit[]
     )
     SELECT c.id, c.slug, c.name, coalesce(r.total, 0) AS credits, coalesce(r.top, '') AS "knownFor"
     FROM cand c LEFT JOIN ranked r ON r.id = c.id
-    ORDER BY (lower(c.name) = lower(${q})) DESC, coalesce(r.total, 0) DESC, c.name
+    ORDER BY (lower(c.name) = lower(${q})) DESC, c.fame DESC, coalesce(r.total, 0) DESC, c.name
     LIMIT ${limit}`;
 }
 
@@ -190,6 +191,63 @@ export async function sharedFilms(a: string, b: string): Promise<SharedFilm[]> {
     ORDER BY m."releaseDate" ASC NULLS LAST
     LIMIT 200`;
   return rows.map((r) => ({ ...r, rolesA: r.rolesA ?? [], rolesB: r.rolesB ?? [] }));
+}
+
+export interface Collaborator {
+  slug: string;
+  name: string;
+  /** Their usual role on the shared films: "Cast", "Editor"… */
+  role: string;
+  films: number;
+  first: number | null;
+  last: number | null;
+}
+
+/**
+ * The people someone has made the most films with, any role either side —
+ * three shared films or more. Producers are left out: they recur across a
+ * studio's whole slate and say little about a working relationship. Serial
+ * for the same reason as `partnerships` (a prolific actor's join is large).
+ */
+export async function collaborators(personId: string, limit = 8): Promise<Collaborator[]> {
+  const [, rows] = await prisma.$transaction([
+    prisma.$executeRaw`SET LOCAL max_parallel_workers_per_gather = 0`,
+    prisma.$queryRaw<
+      { slug: string; name: string; role: string; films: number; first: Date | null; last: Date | null }[]
+    >`
+      WITH mine AS (
+        SELECT "movieId" FROM "MovieCast" WHERE "personId" = ${personId}
+        UNION
+        SELECT "movieId" FROM "MovieCrew" WHERE "personId" = ${personId} AND job <> 'Producer'
+      ),
+      other AS (
+        SELECT x."movieId", x."personId", 'Cast' AS role
+        FROM "MovieCast" x JOIN mine USING ("movieId")
+        WHERE x."personId" IS NOT NULL AND x."personId" <> ${personId}
+        UNION ALL
+        SELECT y."movieId", y."personId", y.job
+        FROM "MovieCrew" y JOIN mine USING ("movieId")
+        WHERE y."personId" IS NOT NULL AND y."personId" <> ${personId} AND y.job <> 'Producer'
+      )
+      SELECT p.slug, p.name, mode() WITHIN GROUP (ORDER BY o.role) AS role,
+             count(DISTINCT o."movieId")::int AS films,
+             min(m."releaseDate") AS first, max(m."releaseDate") AS last
+      FROM other o
+      JOIN "Person" p ON p.id = o."personId"
+      JOIN "Movie" m ON m.id = o."movieId"
+      GROUP BY p.slug, p.name
+      HAVING count(DISTINCT o."movieId") >= 3
+      ORDER BY films DESC, p.name
+      LIMIT ${limit}`,
+  ]);
+  return rows.map((r) => ({
+    slug: r.slug,
+    name: r.name,
+    role: r.role,
+    films: r.films,
+    first: r.first ? new Date(r.first).getUTCFullYear() : null,
+    last: r.last ? new Date(r.last).getUTCFullYear() : null,
+  }));
 }
 
 const ROLE: Record<string, string> = {

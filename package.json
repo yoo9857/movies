@@ -31,6 +31,7 @@
     "db:write-reviews": "npm run write-reviews -w @cinepixo/db --",
     "db:write-posts": "npm run write-posts -w @cinepixo/db --",
     "db:import-sitelinks": "npm run import-wikidata-sitelinks -w @cinepixo/db --",
+    "db:person-fame": "npm run person-fame -w @cinepixo/db --",
     "db:person-notes": "npm run person-notes -w @cinepixo/db --",
     "db:person-bios": "npm run person-bios -w @cinepixo/db --",
     "db:migrate-uploads": "npm run migrate-uploads -w @cinepixo/db --",
