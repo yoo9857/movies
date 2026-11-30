@@ -358,6 +358,7 @@ export default async function MoviesPage(props: {
             <div className="relative flex min-h-[13rem] items-end gap-5 p-6">
               <Poster
                 path={featured.posterPath}
+                image={featured.image}
                 title={featured.title}
                 className="hidden w-24 rounded-lg border border-line shadow-xl sm:block"
               />

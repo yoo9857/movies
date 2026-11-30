@@ -230,17 +230,29 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
     movie.imdbId && { label: "IMDb", href: `https://www.imdb.com/title/${movie.imdbId}/` },
   ].filter((s): s is { label: string; href: string } => Boolean(s));
 
-  // Similar: genre overlap within the library, most-reviewed first.
+  // Similar: genre overlap, among films that have artwork, best-documented
+  // first. This used to take *any* forty rows of a 119k-film library and then
+  // look for overlap among them — so the rail was a handful of arbitrary
+  // imports, mostly without posters — and it passed only the TMDB path, which
+  // `Poster` has ignored since 2026-07-31, so even films with artwork rendered
+  // as blank house cards (reported 2026-11-30 on /movies/possible-love-2026).
   const similar =
     genres.length > 0
       ? (
           await prisma.movie.findMany({
-            where: { NOT: { id: movie.id } },
+            where: {
+              NOT: { id: movie.id },
+              genres: { hasSome: genres },
+              image: { not: null },
+            },
+            orderBy: [{ wikidataSitelinks: { sort: "desc", nulls: "last" } }],
             select: {
               id: true,
               slug: true,
               title: true,
               posterPath: true,
+              image: true,
+              director: true,
               releaseDate: true,
               genres: true,
               _count: { select: { reviews: { where: { status: "PUBLISHED" } } } },
@@ -248,12 +260,15 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             take: 40,
           })
         )
-          .map((m) => ({
+          .map((m, rank) => ({
             ...m,
+            rank,
             overlap: m.genres.filter((g) => genres.includes(g)).length,
           }))
-          .filter((m) => m.overlap > 0)
-          .sort((a, b) => b.overlap - a.overlap || b._count.reviews - a._count.reviews)
+          .sort(
+            (a, b) =>
+              b.overlap - a.overlap || b._count.reviews - a._count.reviews || a.rank - b.rank,
+          )
           .slice(0, 8)
       : [];
 
@@ -699,7 +714,11 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               <Link key={s.id} href={`/movies/${s.slug}`} className="group w-28">
                 <Poster
                   path={s.posterPath}
+                  image={s.image}
                   title={s.title}
+                  year={s.releaseDate ? new Date(s.releaseDate).getUTCFullYear() : null}
+                  size="thumb"
+                  sizes="112px"
                   className="aspect-2/3 w-full rounded-lg border border-line transition-transform group-hover:scale-[1.03]"
                 />
                 <p className="mt-1.5 truncate text-xs group-hover:text-accent transition-colors">
@@ -768,7 +787,13 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               <Link key={m.id} href={`/movies/${m.slug}`} className="group w-28">
                 <Poster
                   path={m.posterPath}
+                  image={m.image}
                   title={m.title}
+                  year={m.releaseDate ? new Date(m.releaseDate).getUTCFullYear() : null}
+                  director={m.director}
+                  genres={m.genres}
+                  size="thumb"
+                  sizes="112px"
                   className="aspect-2/3 w-full rounded-lg border border-line transition-transform group-hover:scale-[1.03]"
                 />
                 <p className="mt-1.5 truncate text-xs group-hover:text-accent transition-colors">
