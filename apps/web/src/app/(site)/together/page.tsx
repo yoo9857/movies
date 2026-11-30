@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
-import { findPerson, roleLabel, sharedFilms } from "@/lib/partnerships";
+import { PersonPicker } from "@/components/PersonPicker";
+import { findPerson, roleLabel, sharedFilms, suggestPeople } from "@/lib/partnerships";
 import { breadcrumbNode, type Crumb, graph, pageMetadata, webPageNode } from "@/lib/seo";
 
 const DESCRIPTION =
@@ -23,12 +24,31 @@ export async function generateMetadata(props: {
 
 const TRAIL: Crumb[] = [{ name: "Together" }];
 
+/** One click each, for a reader who does not have two names in mind. */
+const EXAMPLES: [string, string, string][] = [
+  ["martin-scorsese", "robert-de-niro", "Scorsese & De Niro"],
+  ["steven-spielberg", "john-williams", "Spielberg & John Williams"],
+  ["bong-joon-ho", "song-kang-ho", "Bong Joon-ho & Song Kang-ho"],
+  ["christopher-nolan", "hans-zimmer", "Nolan & Hans Zimmer"],
+  ["hayao-miyazaki", "joe-hisaishi", "Miyazaki & Joe Hisaishi"],
+  ["wes-anderson", "robert-yeoman", "Wes Anderson & Robert Yeoman"],
+  ["quentin-tarantino", "samuel-l-jackson", "Tarantino & Samuel L. Jackson"],
+];
+
 export default async function TogetherPage(props: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const sp = await props.searchParams;
   const a = (sp.a ?? "").slice(0, 80);
   const b = (sp.b ?? "").slice(0, 80);
   const [pa, pb] = a && b ? await Promise.all([findPerson(a), findPerson(b)]) : [null, null];
   const films = pa && pb && pa.id !== pb.id ? await sharedFilms(pa.id, pb.id) : [];
+  // When a name finds no one (too short, misspelt), offer who it might be,
+  // each a link that keeps the other side as entered.
+  const [altA, altB] = await Promise.all([
+    a && !pa ? suggestPeople(a, 5) : [],
+    b && !pb ? suggestPeople(b, 5) : [],
+  ]);
+  const shown = (raw: string, p: { slug: string; name: string } | null) =>
+    p && raw === p.slug ? p.name : raw;
 
   const jsonLd = graph(
     webPageNode({ path: "/together", name: "What did they make together?", description: DESCRIPTION }),
@@ -52,39 +72,93 @@ export default async function TogetherPage(props: { searchParams: Promise<{ a?: 
         </p>
       </header>
 
+      <ol className="grid max-w-3xl gap-2 text-sm text-muted sm:grid-cols-3">
+        <li>
+          <span className="font-mono text-accent">1</span> Type two or three letters of a name — actor,
+          director, writer, cinematographer, editor or composer.
+        </li>
+        <li>
+          <span className="font-mono text-accent">2</span> Pick the person from the list. It shows what
+          they are known for and how many credits they have.
+        </li>
+        <li>
+          <span className="font-mono text-accent">3</span> Do the same for the second person and press
+          the button.
+        </li>
+      </ol>
+
       <form action="/together" method="get" className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-mono text-[11px] uppercase tracking-wide text-muted">First person</span>
-          <input
-            name="a"
-            defaultValue={a}
-            placeholder="Martin Scorsese"
-            className="w-64 rounded-lg border border-line bg-surface px-3 py-2"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-mono text-[11px] uppercase tracking-wide text-muted">Second person</span>
-          <input
-            name="b"
-            defaultValue={b}
-            placeholder="Robert De Niro"
-            className="w-64 rounded-lg border border-line bg-surface px-3 py-2"
-          />
-        </label>
+        <PersonPicker
+          key={`a:${a}`}
+          name="a"
+          label="First person"
+          placeholder="e.g. Scorsese"
+          initialText={shown(a, pa)}
+          initialValue={a}
+        />
+        <PersonPicker
+          key={`b:${b}`}
+          name="b"
+          label="Second person"
+          placeholder="e.g. De Niro"
+          initialText={shown(b, pb)}
+          initialValue={b}
+        />
         <button className="rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-black hover:opacity-90">
           Find shared films
         </button>
       </form>
 
+      <div className="text-sm">
+        <p className="font-mono text-[11px] uppercase tracking-wide text-muted">Or try one</p>
+        <p className="mt-2 flex flex-wrap gap-2">
+          {EXAMPLES.map(([x, y, label]) => (
+            <Link
+              prefetch={false}
+              key={label}
+              href={`/together?a=${x}&b=${y}`}
+              className="rounded-full border border-line px-3 py-1 hover:border-accent-dim hover:text-accent"
+            >
+              {label}
+            </Link>
+          ))}
+        </p>
+      </div>
+
       {a && b && (
         <section aria-live="polite">
           {!pa || !pb ? (
-            <p className="text-muted">
-              No one in the records matches{" "}
-              {!pa ? `"${a}"` : ""}
-              {!pa && !pb ? " or " : ""}
-              {!pb ? `"${b}"` : ""}. Try the full name as it appears on a film page.
-            </p>
+            <div className="space-y-3 text-muted">
+              {(
+                [
+                  [a, pa, altA, (s: string) => `/together?a=${s}&b=${encodeURIComponent(b)}`],
+                  [b, pb, altB, (s: string) => `/together?a=${encodeURIComponent(a)}&b=${s}`],
+                ] as const
+              ).map(([raw, hit, alts, to]) =>
+                hit ? null : (
+                  <div key={raw}>
+                    <p>
+                      No one in the records matches &ldquo;{raw}&rdquo;
+                      {raw.trim().length < 2 ? " — type at least two letters" : ""}.
+                    </p>
+                    {alts.length > 0 && (
+                      <p className="mt-1">
+                        Did you mean{" "}
+                        {alts.map((p, i) => (
+                          <span key={p.slug}>
+                            {i > 0 && ", "}
+                            <Link prefetch={false} href={to(p.slug)} className="text-accent hover:opacity-80">
+                              {p.name}
+                            </Link>
+                          </span>
+                        ))}
+                        ?
+                      </p>
+                    )}
+                  </div>
+                ),
+              )}
+            </div>
           ) : pa.id === pb.id ? (
             <p className="text-muted">Both names point to {pa.name}. Try two different people.</p>
           ) : (

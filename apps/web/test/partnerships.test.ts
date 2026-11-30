@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { parseCraft, parseDecade, roleLabel } from "@/lib/partnerships";
+import { cleanQuery, parseCraft, parseDecade, roleLabel } from "@/lib/partnerships";
+
+describe("name queries", () => {
+  it("normalises spaces and takes LIKE wildcards literally", () => {
+    expect(cleanQuery("  Robert   De  Niro ")).toBe("Robert De Niro");
+    expect(cleanQuery("100%_\\")).toBe("100");
+  });
+});
 
 describe("partnership filters", () => {
   it("accepts only known crafts, defaulting to cinematography", () => {

@@ -98,28 +98,64 @@ export interface PersonHit {
   slug: string;
   name: string;
   credits: number;
+  /** The role they hold most often: "actor", "director", "composer"… */
+  knownFor: string;
+}
+
+/** Typed text, normalised; LIKE wildcards are taken literally. */
+export function cleanQuery(raw: string): string {
+  return raw.trim().replace(/\s+/g, " ").replace(/[%_\\]/g, "").slice(0, 80);
 }
 
 /**
- * The person a typed name most likely means: an exact (case-insensitive) name
- * match first, then a prefix match, then any containing match — and among
- * equals, the one with the most credits, since a reader typing "Tom Hanks"
- * means the actor and not a namesake with one short film.
+ * People a typed fragment could mean, best first: a name that *is* the text,
+ * then the most credited of the names with a word starting with it ("deni" →
+ * Robert De Niro). Word starts, not substrings — "a" must not mean everyone
+ * with an a in their name. Candidates come from the trigram index first and
+ * only those are counted, so a two-letter query never counts 208k people.
  */
-export async function findPerson(name: string): Promise<PersonHit | null> {
-  const q = name.trim().replace(/\s+/g, " ").slice(0, 80);
-  if (q.length < 2) return null;
-  const [hit] = await prisma.$queryRaw<PersonHit[]>`
-    SELECT p.id, p.slug, p.name,
-           ((SELECT count(*) FROM "MovieCast" x WHERE x."personId" = p.id)
-          + (SELECT count(*) FROM "MovieCrew" y WHERE y."personId" = p.id))::int AS credits
-    FROM "Person" p
-    WHERE p.name ILIKE ${`%${q}%`}
-    ORDER BY (lower(p.name) = lower(${q})) DESC,
-             (p.name ILIKE ${`${q}%`}) DESC,
-             credits DESC
-    LIMIT 1`;
-  return hit ?? null;
+export async function suggestPeople(raw: string, limit = 8): Promise<PersonHit[]> {
+  const q = cleanQuery(raw);
+  if (q.length < 2) return [];
+  return prisma.$queryRaw<PersonHit[]>`
+    WITH cand AS (
+      SELECT id, slug, name FROM "Person"
+      WHERE name ILIKE ${`${q}%`} OR name ILIKE ${`% ${q}%`} OR name ILIKE ${`%-${q}%`}
+      LIMIT 300
+    ),
+    credits AS (
+      SELECT c.id, r.role, count(*)::int AS n
+      FROM cand c
+      JOIN (
+        SELECT "personId", 'Cast' AS role FROM "MovieCast" WHERE "personId" IN (SELECT id FROM cand)
+        UNION ALL
+        SELECT "personId", job FROM "MovieCrew" WHERE "personId" IN (SELECT id FROM cand)
+      ) r ON r."personId" = c.id
+      GROUP BY c.id, r.role
+    ),
+    ranked AS (
+      SELECT id, sum(n)::int AS total,
+             (array_agg(role ORDER BY n DESC))[1] AS top
+      FROM credits GROUP BY id
+    )
+    SELECT c.id, c.slug, c.name, coalesce(r.total, 0) AS credits, coalesce(r.top, '') AS "knownFor"
+    FROM cand c LEFT JOIN ranked r ON r.id = c.id
+    ORDER BY (lower(c.name) = lower(${q})) DESC, coalesce(r.total, 0) DESC, c.name
+    LIMIT ${limit}`;
+}
+
+/**
+ * The person a form field means: a slug (what the name picker submits) is
+ * exact; typed text falls back to the best suggestion.
+ */
+export async function findPerson(input: string): Promise<PersonHit | null> {
+  const v = input.trim();
+  if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)) {
+    const p = await prisma.person.findUnique({ where: { slug: v }, select: { id: true, slug: true, name: true } });
+    if (p) return { ...p, credits: 0, knownFor: "" };
+  }
+  const [best] = await suggestPeople(v, 1);
+  return best ?? null;
 }
 
 export interface SharedFilm extends FilmRef {
