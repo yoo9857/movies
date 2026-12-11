@@ -97,7 +97,7 @@ describe("post trust export", () => {
     expect(markdown).toContain("**Format:** First-hand guide");
     expect(markdown).toContain(trust.methodNote);
     expect(markdown).toContain(`**Disclosure:** ${trust.disclosure}`);
-    expect(markdown).toContain(`**Correction:** ${trust.correctionNote}`);
+    expect(markdown).toContain(`**Corrections and updates:** ${trust.correctionNote}`);
   });
 
   it("includes the same trust block in the canonical Markdown rendition", () => {

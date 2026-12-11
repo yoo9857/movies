@@ -578,7 +578,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
               )}
               {post.correctionNote && (
                 <p className="mt-3 border-t border-line pt-3 text-sm leading-relaxed text-muted">
-                  <span className="font-medium text-foreground/90">Correction:</span>{" "}
+                  <span className="font-medium text-foreground/90">Corrections and updates:</span>{" "}
                   {post.correctionNote}
                 </p>
               )}

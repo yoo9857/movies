@@ -134,7 +134,7 @@ async function blogSection(): Promise<string> {
       `- Author: ${author}`,
       p.methodNote ? `- Method: ${p.methodNote}` : null,
       p.disclosure ? `- Disclosure: ${p.disclosure}` : null,
-      p.correctionNote ? `- Correction: ${p.correctionNote}` : null,
+      p.correctionNote ? `- Corrections and updates: ${p.correctionNote}` : null,
       p.publishedAt ? `- Published: ${isoDay(p.publishedAt)}` : null,
       `- Source: ${absUrl(`/blog/${p.slug}`)}`,
       p.people.length > 0

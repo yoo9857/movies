@@ -614,7 +614,7 @@ export function postTrustMarkdown(
   const lines = ["## How this piece was made", "", `**Format:** ${post.formatLabel}`, ""];
   if (post.methodNote) lines.push(post.methodNote, "");
   if (post.disclosure) lines.push(`**Disclosure:** ${post.disclosure}`, "");
-  if (post.correctionNote) lines.push(`**Correction:** ${post.correctionNote}`, "");
+  if (post.correctionNote) lines.push(`**Corrections and updates:** ${post.correctionNote}`, "");
   return lines.join("\n").trimEnd();
 }
 
