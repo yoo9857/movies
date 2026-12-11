@@ -5,6 +5,7 @@
 //   npm run db:write-reviews -- --film=x --again    # a second voice, on purpose
 //   npm run db:write-reviews -- --limit=4 --dry    # generate, print, write nothing
 //   npm run db:write-reviews -- --drafts=x.json    # import prose written elsewhere as drafts
+//   npm run db:write-reviews -- --film=x --notes=n.txt  # with a viewer's own notes
 //
 // The desk has four house critics — Vera Lindqvist (form), Marcus Reid (the
 // Saturday-night crowd), Amara Osei (lineage), Dorothy Kwan (the skeptic) —
@@ -47,6 +48,13 @@ const LIMIT = arg("limit", 1);
 const FILM = strArg("film");
 /** A JSON file of ready prose to import as drafts instead of calling the model. */
 const DRAFTS = strArg("drafts");
+/**
+ * A text file of first-hand viewing notes for `--film`: where and how somebody
+ * here watched it, what happened in the room, what stayed with them. It is the
+ * only way an occasion gets into a review — the model has not been to a cinema,
+ * and /editorial promises that tools "cannot provide lived experience".
+ */
+const NOTES = strArg("notes");
 const DRY = process.argv.includes("--dry");
 /** Deliberately add another critic's take to a film that already has one. */
 const AGAIN = process.argv.includes("--again");
@@ -117,6 +125,35 @@ const PERSONAS = [
   },
 ];
 
+/**
+ * What makes a review read as watched rather than looked up, and it binds all
+ * four voices. Presence comes from the film — the shot, the sound, the minute —
+ * which is checkable; it must not come from an invented night out, which reads
+ * exactly the same and is a lie about who was where. The sheets above tempt the
+ * second ("he remembers where he sat", "the audience shifting in their seats"),
+ * so the line is drawn here, once, after them.
+ */
+const IMMEDIACY = [
+  "IMMEDIACY — this binds every voice above:",
+  "- Open inside the film: one specific image, sound, cut or line, set down as it plays. Not the film's reputation, not the director's career, not what kind of film it is.",
+  "- Every judgement stands on something a reader can go and find — which scene, where the camera is, what is heard, how long it holds. A paragraph with no such anchor does not belong in the review.",
+  "- Write the watching in time, present tense for what is on screen: where attention tightens, where it drifts, what the film does in the minute after the moment everyone remembers.",
+  "- Senses before adjectives. 'Tense' is a conclusion; the sound that makes the scene tense is the review.",
+  "- If you cannot recall a moment precisely enough to describe it, choose another moment. Never manufacture a detail for texture.",
+];
+
+/** The occasion: a person's notes when there are some, and silence when not. */
+function occasion(notes: string | null): string[] {
+  return notes
+    ? [
+        "VIEWING NOTES — first-hand, from the person who watched it. The review's sense of occasion (where, when, with whom, what the room did) comes from these and only these; use what serves the argument, add nothing they do not contain, and do not quote them as notes:",
+        notes,
+      ]
+    : [
+        "- Your responses to what is on screen are yours to report. The circumstances of a viewing are not yours to invent: no named cinema, date, festival, seat or companion, and no report of what an audience did. A reader takes those as fact.",
+      ];
+}
+
 /** What the model must return. Anything else is a skip, not a save. */
 const draftSchema = z.object({
   title: z.string().min(5).max(120),
@@ -173,7 +210,7 @@ async function generate(persona: (typeof PERSONAS)[number], film: {
   genres: string[];
   runtime: number | null;
   originalLanguage: string | null;
-}): Promise<z.infer<typeof draftSchema>> {
+}, notes: string | null): Promise<z.infer<typeof draftSchema>> {
   const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : "unknown year";
   const prompt = [
     persona.voice,
@@ -190,6 +227,9 @@ async function generate(persona: (typeof PERSONAS)[number], film: {
     "- No plot spoilers beyond the first act; allude to late developments without describing them.",
     "- Rate 0-10 in half-point steps, as your persona would.",
     "- The review is in English.",
+    "",
+    ...IMMEDIACY,
+    ...occasion(notes),
     "",
     'Answer with ONLY a JSON object, no code fences: {"title": string (a review headline, not the film title), "verdict": string (one conclusion-first sentence), "excerpt": string (one enticing sentence, different from the verdict), "rating": number, "content": string (the Markdown body)}',
   ]
@@ -215,6 +255,10 @@ async function generate(persona: (typeof PERSONAS)[number], film: {
 
 async function main() {
   const drafts = DRAFTS ? loadDrafts(DRAFTS) : null;
+  // Notes describe one viewing of one film; spread over a queue they would put
+  // the same evening into every review in it.
+  if (NOTES && (!FILM || drafts)) throw new Error("--notes needs --film, and cannot be combined with --drafts");
+  const notes = NOTES ? readFileSync(jobFile(NOTES), "utf8").trim() || null : null;
   console.log(
     drafts
       ? `House reviews: ${drafts.length} from ${DRAFTS}${DRY ? " (dry run)" : ""}`
@@ -321,7 +365,7 @@ async function main() {
   const skipped: string[] = [];
   for (const { film, persona, draft: ready } of jobs) {
     try {
-      const draft = ready ?? (await generate(persona, film));
+      const draft = ready ?? (await generate(persona, film, notes));
 
       let slug = reviewSlug(draft.title, film.slug);
       if (await prisma.review.findUnique({ where: { slug }, select: { id: true } })) {
