@@ -14,6 +14,8 @@ import { ReviewIndex } from "@/components/ReviewIndex";
 import { PostRow } from "@/components/blog/PostRow";
 import { Collaborators, type Collaborator } from "@/components/person/Collaborators";
 import { PersonStats, type RatedFilm } from "@/components/person/PersonStats";
+import { isArchivedPost } from "@/lib/news-archive";
+import { personIsIndexable } from "@/lib/people-index";
 import { rankedRoles } from "@/lib/person-roles";
 import {
   absUrl,
@@ -286,10 +288,21 @@ export async function generateMetadata(props: {
   // that indexed a database with faces on it — the same way "credited on
   // anything" failed before it. An imported photograph is not a reason to read
   // a page, so it no longer makes one indexable. It still renders.
-  const reviewed = [...person.castRoles, ...person.crewRoles].some(
-    (c) => c.movie.reviews.length > 0,
-  );
-  const ours = Boolean(person.bio || person.notes) || reviewed;
+  //
+  // "Credited on a reviewed film" was the next proxy to fail: a review is
+  // about a film's director and its leads, not its call sheet. The rule now
+  // lives in lib/people-index.ts, shared with the sitemap.
+  const ours = personIsIndexable({
+    bio: person.bio,
+    notes: person.notes,
+    writtenAbout: (await getWritingAbout(person.id)).filter((p) => !isArchivedPost(p)).length,
+    fame: person.fame,
+    castRoles: person.castRoles.map((c) => ({ reviewed: c.movie.reviews.length > 0 })),
+    crewRoles: person.crewRoles.map((c) => ({
+      job: c.job,
+      reviewed: c.movie.reviews.length > 0,
+    })),
+  });
 
   return pageMetadata({
     path: `/people/${person.slug}`,

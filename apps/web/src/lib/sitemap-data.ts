@@ -20,6 +20,7 @@
 import { prisma } from "@cinepixo/db";
 import { postCategorySlug } from "@cinepixo/shared";
 import { NEWS_ARCHIVE_BEFORE } from "@/lib/news-archive";
+import { INDEXABLE_PERSON } from "@/lib/people-index";
 import { bodyPictureUrls } from "@/lib/post-visuals";
 import { absUrl, backdropUrl, posterUrl } from "@/lib/seo";
 
@@ -155,8 +156,8 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       }));
     }
     case "people": {
-      // Credited *and* carrying something written: our prose, or a film of
-      // theirs that has been reviewed here.
+      // Carrying something written *about them* — the rule itself, and why
+      // "credited on a reviewed film" was not it, is in lib/people-index.ts.
       //
       // "Credited on anything" was the bar while the library was hand-built. The
       // bulk import made it useless — hundreds of thousands of people, each with
@@ -170,14 +171,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       // database with photographs attached. A portrait is not writing. It
       // renders on the page; it does not put the page in the sitemap.
       const people = await prisma.person.findMany({
-        where: {
-          OR: [
-            { bio: { not: null } },
-            { notes: { not: null } },
-            { castRoles: { some: { movie: { reviews: { some: { status: "PUBLISHED" } } } } } },
-            { crewRoles: { some: { movie: { reviews: { some: { status: "PUBLISHED" } } } } } },
-          ],
-        },
+        where: INDEXABLE_PERSON,
         orderBy: { updatedAt: "desc" },
         select: { slug: true, updatedAt: true, image: true },
       });
