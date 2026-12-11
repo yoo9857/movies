@@ -498,6 +498,12 @@ model Post {
   /// A public correction or material-revision note. Minor copy edits do not
   /// need one; factual changes do.
   correctionNote String?
+  /// When a person read this piece against its sources and accepted it for
+  /// search. Only meaningful for the news archive (posts published before
+  /// 2026-11-30, all machine-written and published unread): an archived post
+  /// is `noindex` until this is set. Written by `db:revise-posts --release`,
+  /// never by a lane.
+  reviewedAt DateTime? @db.Timestamptz(3)
   status   ReviewStatus @default(DRAFT)
   publishedAt DateTime? @db.Timestamptz(3)
   /// The long-tail phrases this piece is written for. Rendered on the page as

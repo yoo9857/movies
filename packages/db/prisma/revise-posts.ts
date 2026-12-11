@@ -16,6 +16,12 @@
 // visible note when a factual claim changes and none for copy edits, so a job
 // that only cuts or rewords should leave it out.
 //
+// `release: true` on a job, together with the `--release` flag, stamps
+// `reviewedAt` and takes the post out of the news archive (indexable, in the
+// sitemap, ads allowed). Both are needed on purpose: the file records which
+// pieces somebody judged ready, the flag is the person at the keyboard saying
+// so today. A plain `--apply` repairs text and releases nothing.
+//
 // `addSources` appends URLs to `sources`. An update that states what happened
 // next is a new factual claim, and `Post_claims_are_sourced` can only prove a
 // citation exists for the piece as a whole — so the job that adds the sentence
@@ -31,14 +37,17 @@ const jobSchema = z.array(
   z.object({
     slug: z.string().min(1),
     note: z.string().min(10).optional(),
+    release: z.boolean().optional(),
     addSources: z.array(z.string().url().regex(/^https?:\/\//)).optional(),
     dek: z.array(z.object({ find: z.string().min(8), replace: z.string() })).optional(),
-    edits: z.array(z.object({ find: z.string().min(8), replace: z.string() })).min(1),
+    // Empty when a piece is released as it stands.
+    edits: z.array(z.object({ find: z.string().min(8), replace: z.string() })).default([]),
   }),
 );
 
 const EDITS = process.argv.find((a) => a.startsWith("--edits="))?.slice("--edits=".length);
 const APPLY = process.argv.includes("--apply");
+const RELEASE = process.argv.includes("--release");
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -69,7 +78,7 @@ async function main() {
     }
     console.log(
       `${APPLY ? "revised" : "would revise"} ${job.slug} — ${job.edits.length} edit(s), ` +
-        `${words(post.content)} → ${words(result.content)} words${job.note ? ", with a note" : ""}${job.addSources ? `, +${job.addSources.length} source(s)` : ""}`,
+        `${words(post.content)} → ${words(result.content)} words${job.note ? ", with a note" : ""}${job.addSources ? `, +${job.addSources.length} source(s)` : ""}${job.release ? (RELEASE ? ", RELEASED from the archive" : ", marked for release (needs --release)") : ""}`,
     );
     if (APPLY) {
       await prisma.post.update({
@@ -77,6 +86,7 @@ async function main() {
         data: {
           content: result.content,
           ...(dek && "content" in dek ? { dek: dek.content.trim() } : {}),
+          ...(job.release && RELEASE ? { reviewedAt: new Date() } : {}),
           ...(job.addSources
             ? { sources: [...new Set([...post.sources, ...job.addSources])] }
             : {}),

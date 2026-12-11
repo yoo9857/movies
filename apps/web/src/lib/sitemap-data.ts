@@ -19,7 +19,7 @@
  */
 import { prisma } from "@cinepixo/db";
 import { postCategorySlug } from "@cinepixo/shared";
-import { NEWS_ARCHIVE_BEFORE } from "@/lib/news-archive";
+import { NOT_ARCHIVED } from "@/lib/news-archive";
 import { INDEXABLE_PERSON } from "@/lib/people-index";
 import { bodyPictureUrls } from "@/lib/post-visuals";
 import { absUrl, backdropUrl, posterUrl } from "@/lib/seo";
@@ -87,7 +87,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       // archived news rewrites are `noindex` (`lib/news-archive.ts`), and a
       // sitemap that submits a noindex URL contradicts itself.
       const posts = await prisma.post.findMany({
-        where: { status: "PUBLISHED", publishedAt: { gte: NEWS_ARCHIVE_BEFORE } },
+        where: { status: "PUBLISHED", ...NOT_ARCHIVED },
         orderBy: { updatedAt: "desc" },
         select: { slug: true, updatedAt: true, image: true, content: true },
       });

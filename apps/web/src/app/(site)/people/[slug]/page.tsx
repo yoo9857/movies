@@ -115,6 +115,7 @@ const getWritingAbout = cache(async (personId: string) =>
       category: true,
       format: true,
       publishedAt: true,
+      reviewedAt: true,
       image: true,
       imageAlt: true,
       author: { select: { username: true, displayName: true } },

@@ -16,7 +16,7 @@
  * `noindex, follow` — rendered, linked, walkable, not submitted.
  */
 import type { Prisma } from "@cinepixo/db";
-import { NEWS_ARCHIVE_BEFORE } from "@/lib/news-archive";
+import { NOT_ARCHIVED } from "@/lib/news-archive";
 
 /** Crew jobs a review is about. `job` values come from the credit import. */
 export const PRINCIPAL_JOBS = ["Director"];
@@ -39,7 +39,7 @@ export const INDEXABLE_PERSON = {
     { notes: { not: null } },
     // An archived news rewrite is itself `noindex`; it cannot be the reason
     // another page is offered.
-    { posts: { some: { post: { status: "PUBLISHED", publishedAt: { gte: NEWS_ARCHIVE_BEFORE } } } } },
+    { posts: { some: { post: { status: "PUBLISHED", ...NOT_ARCHIVED } } } },
     { crewRoles: { some: { job: { in: PRINCIPAL_JOBS }, ...reviewed } } },
     { fame: { gte: LEAD_FAME }, castRoles: { some: reviewed } },
   ],

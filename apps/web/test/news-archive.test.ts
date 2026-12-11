@@ -12,6 +12,12 @@ describe("the news archive", () => {
     expect(isArchivedPost({ publishedAt: new Date("2026-12-02") })).toBe(false);
   });
 
+  it("lets go of an archived post a person has reviewed, and only that one", () => {
+    const published = { publishedAt: new Date("2026-08-06T09:00:00Z") };
+    expect(isArchivedPost({ ...published, reviewedAt: new Date("2026-12-12") })).toBe(false);
+    expect(isArchivedPost({ ...published, reviewedAt: null })).toBe(true);
+  });
+
   it("does not hold a draft, which has no date", () => {
     expect(isArchivedPost({ publishedAt: null })).toBe(false);
   });
