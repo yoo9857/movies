@@ -54,6 +54,9 @@ const DRAFTS = strArg("drafts");
  * only way an occasion gets into a review — the model has not been to a cinema,
  * and /editorial promises that tools "cannot provide lived experience".
  */
+// `deploy-jobs/viewing-notes-template.txt` is the form to fill in — ten
+// questions in Korean, the shape of a Naver-style viewing diary, because the
+// shape is the borrowable part of those reviews and the experience is not.
 const NOTES = strArg("notes");
 const DRY = process.argv.includes("--dry");
 /** Deliberately add another critic's take to a film that already has one. */
@@ -146,7 +149,7 @@ const IMMEDIACY = [
 function occasion(notes: string | null): string[] {
   return notes
     ? [
-        "VIEWING NOTES — first-hand, from the person who watched it. The review's sense of occasion (where, when, with whom, what the room did) comes from these and only these; use what serves the argument, add nothing they do not contain, and do not quote them as notes:",
+        "VIEWING NOTES — first-hand, from the person who watched it. The review's sense of occasion (where, when, with whom, what the room did) comes from these and only these; use what serves the argument, add nothing they do not contain, and do not quote them as notes. They may be written in Korean, as answers to a form: carry the meaning into English faithfully, ignore the form's own questions and any line left blank, and let the moments the viewer singled out decide which scenes the review is built on:",
         notes,
       ]
     : [
