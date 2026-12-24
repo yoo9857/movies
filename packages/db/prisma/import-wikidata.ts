@@ -19,7 +19,7 @@
 import "./env";
 import { movieSlug } from "../../shared/src/index";
 import { prisma } from "../src/index";
-import { latinTitle } from "./film-title";
+import { latinTitle, readable } from "./film-title";
 import romanised from "./romanised-titles.json";
 
 const ENDPOINT = "https://query.wikidata.org/sparql";
@@ -350,7 +350,7 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
     // grouping on the raw date returned Pulp Fiction three times.
     const iso = b.first?.value;
     if (!qid || !/^Q[1-9][0-9]*$/.test(qid) || !iso) continue;
-    const title = b.title?.value ?? b.titleAny?.value ?? latinTitle(b.original?.value, b.labels?.value) ?? ROMANISED[qid]?.[0];
+    const title = b.title?.value ?? readable(b.titleAny?.value) ?? latinTitle(b.original?.value, b.labels?.value) ?? ROMANISED[qid]?.[0];
     if (!title) {
       untitled.push(qid);
       continue;
