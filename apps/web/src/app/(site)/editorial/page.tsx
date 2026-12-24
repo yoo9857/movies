@@ -181,10 +181,10 @@ export default function EditorialPage() {
         </p>
         <p>
           Not everything written this way was read by a person first. Some house reviews went live
-          after automated checks for spoilers, invented scenes and unsupported numbers, and the
-          Off Camera news items published between August and September 2026 were produced from
-          other outlets&rsquo; reporting by the same kind of process. We keep those news items out
-          of search results until a person has checked each one against its sources.
+          after automated checks for spoilers, invented scenes and unsupported numbers. Between
+          August and September 2026 we also published 202 news items produced from other
+          outlets&rsquo; reporting by the same kind of process. We took them down in December 2026;
+          one comes back only when a person has checked it against its sources.
         </p>
         <p>
           Reviews signed by members are their own. A member may have had their own viewing notes

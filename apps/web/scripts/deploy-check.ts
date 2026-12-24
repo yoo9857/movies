@@ -261,7 +261,7 @@ const CHECKS: Check[] = [
   { path: "/feed.xml", expect: contains("<rss", "rel=\"self\"") },
   { path: "/feed.json", expect: contains("\"version\"", "jsonfeed") },
   { path: "/blog/feed.xml", expect: contains("<rss", "Off Camera") },
-  { path: "/llms.txt", expect: contains("# CinePixo", "/blog") },
+  { path: "/llms.txt", expect: contains("# CinePixo", "/reviews") },
   { path: "/blog", expect: contains("Off Camera") },
   // The machine-readable half of the site: a rendition exists, and it is
   // advertised twice, at a URL a client can actually reach.

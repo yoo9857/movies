@@ -155,7 +155,9 @@ async function buildDoc(): Promise<string> {
     "## Start here",
     "",
     `- [Reviews](${absUrl("/reviews")}): every published review, newest first.`,
-    `- [Off Camera](${absUrl("/blog")}): the blog — film writing that isn't a review. Five shelves: the people who make films away from the film, arguments the industry is having, the business, craft, and watchlists.`,
+    ...(postCount > 0
+      ? [`- [Off Camera](${absUrl("/blog")}): the blog — film writing that isn't a review. Five shelves: the people who make films away from the film, arguments the industry is having, the business, craft, and watchlists.`]
+      : []),
     `- [Films](${absUrl("/movies")}): the library, filterable by genre and decade.`,
     `- [People](${absUrl("/people")}): everyone credited, each with their filmography and the reviews of their work.`,
     `- [Topics & Motifs](${absUrl("/topics")}): the editorial axes the library is read along, each defined and argued film by film.`,
