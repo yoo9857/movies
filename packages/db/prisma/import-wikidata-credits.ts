@@ -106,7 +106,7 @@ SELECT ?film ?person ?personLabel ?charLabel ?charName ?ordinal WHERE {
   OPTIONAL { ?statement pq:P453 ?char }
   OPTIONAL { ?statement pq:P4633 ?charName }
   OPTIONAL { ?statement pq:P1545 ?ordinal }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 }
 `;
 }
@@ -125,7 +125,7 @@ SELECT ?film ?prop ?person ?personLabel WHERE {
   VALUES ?film { ${values} }
   VALUES ?prop { ${properties} }
   ?film ?prop ?person .
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 }
 `;
 }

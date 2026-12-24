@@ -54,7 +54,7 @@ WHERE {
   OPTIONAL { ?person wdt:P20 ?deathPlace }
   OPTIONAL { ?person wdt:P106 ?occupation }
   OPTIONAL { ?article schema:about ?person ; schema:isPartOf <https://en.wikipedia.org/> }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
 }
 `;
 }

@@ -2,6 +2,7 @@
 //
 //   npm run db:import-wikidata                    # 1900–this year, ≥3 sitelinks
 //   npm run db:import-wikidata -- --min-sitelinks=10 --from=1970 --to=1979
+//   npm run db:import-wikidata -- --new-releases  # this year and next, nothing left out
 //   npm run db:import-wikidata -- --dry           # fetch and report, write nothing
 //
 // Why Wikidata and not TMDB: TMDB needs a credential this project does not have,
@@ -30,9 +31,22 @@ function arg(name: string, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
 
-const MIN_SITELINKS = arg("min-sitelinks", 3);
-const FROM = arg("from", 1900);
-const TO = arg("to", new Date().getUTCFullYear());
+/**
+ * This year and next, with the bar lowered to "it exists".
+ *
+ * A new film is recorded piecemeal: one Wikipedia, then a director, then an
+ * IMDb id, and its type stays "film project" until somebody remembers to change
+ * it. The rules that keep a century of back catalogue clean therefore drop
+ * exactly the films people are searching for this week. Here one edition is
+ * enough, either an IMDb id or a director identifies the film, and a project
+ * counts once it has a real release day (see `isScheduled`).
+ */
+const NEW_RELEASES = process.argv.includes("--new-releases");
+const THIS_YEAR = new Date().getUTCFullYear();
+const MIN_SITELINKS = arg("min-sitelinks", NEW_RELEASES ? 1 : 3);
+const FROM = arg("from", NEW_RELEASES ? THIS_YEAR : 1900);
+const TO = arg("to", NEW_RELEASES ? THIS_YEAR + 1 : THIS_YEAR);
+if (NEW_RELEASES && FROM < THIS_YEAR - 1) throw new Error("--new-releases is for last year onwards");
 const DRY = process.argv.includes("--dry");
 /**
  * Fill in `wikidataSitelinks` for films already imported, and nothing else.
@@ -92,20 +106,38 @@ function yearRange(v: string, year: number): string {
   return `FILTER(${v} >= "${year}-01-01T00:00:00Z"^^xsd:dateTime && ${v} < "${year + 1}-01-01T00:00:00Z"^^xsd:dateTime)`;
 }
 
+/** Wikidata's "film project": announced, and possibly never made. */
+const FILM_PROJECT = "Q18011172";
+
+/**
+ * Names are read in English, then in "mul".
+ *
+ * Wikidata has been moving labels that are the same in every language out of
+ * "en" and into "mul" ("default for all languages"). A filter on "en" alone
+ * then sees no title at all and the film silently drops out: Toy Story 5, The
+ * Odyssey, Hamnet, Shrek 5 and Clayface were all in that state on 2026-12-25.
+ */
 function query(year: number): string {
+  const types = NEW_RELEASES ? `${FILM_TYPES} wd:${FILM_PROJECT}` : FILM_TYPES;
+  const imdb = "?film wdt:P345 ?imdbId .";
+  const director = `?film wdt:P57 ?director .
+    OPTIONAL { ?director rdfs:label ?directorEn . FILTER(LANG(?directorEn) = "en") }
+    OPTIONAL { ?director rdfs:label ?directorMul . FILTER(LANG(?directorMul) = "mul") }`;
   return `
-SELECT ?film ?title ?imdb ?sitelinks
+SELECT ?film ?sitelinks
+       (SAMPLE(?titleEn) AS ?title)
+       (SAMPLE(?titleMul) AS ?titleAny)
+       (SAMPLE(?imdbId) AS ?imdb)
        (MIN(?date) AS ?first)
        (SAMPLE(?runtimeValue) AS ?runtime)
-       (GROUP_CONCAT(DISTINCT ?directorName; separator="; ") AS ?directors)
+       (GROUP_CONCAT(DISTINCT STR(?filmType); separator="; ") AS ?types)
+       (GROUP_CONCAT(DISTINCT COALESCE(?directorEn, ?directorMul); separator="; ") AS ?directors)
        (GROUP_CONCAT(DISTINCT ?countryName;  separator="; ") AS ?countries)
        (GROUP_CONCAT(DISTINCT ?genreName;    separator="; ") AS ?genres)
        (SAMPLE(?originalTitle) AS ?original)
 WHERE {
-  VALUES ?filmType { ${FILM_TYPES} }
+  VALUES ?filmType { ${types} }
   ?film wdt:P31 ?filmType ;
-        wdt:P345 ?imdb ;
-        wdt:P57  ?director ;
         wikibase:sitelinks ?sitelinks .
   FILTER(?sitelinks >= ${MIN_SITELINKS})
   # The year selects which films this chunk covers; the date column stays
@@ -114,15 +146,29 @@ WHERE {
   # because that was the earliest date the 1994 chunk was allowed to see.
   ?film wdt:P577 ?date .
   FILTER EXISTS { ?film wdt:P577 ?chunkDate . ${yearRange("?chunkDate", year)} }
-  ?film rdfs:label ?title . FILTER(LANG(?title) = "en")
-  ?director rdfs:label ?directorName . FILTER(LANG(?directorName) = "en")
+  ${NEW_RELEASES ? `OPTIONAL { ${imdb} }` : imdb}
+  ${NEW_RELEASES ? `OPTIONAL { ${director} }` : director}
+  OPTIONAL { ?film rdfs:label ?titleEn . FILTER(LANG(?titleEn) = "en") }
+  OPTIONAL { ?film rdfs:label ?titleMul . FILTER(LANG(?titleMul) = "mul") }
   OPTIONAL { ?film wdt:P2047 ?runtimeValue }
   OPTIONAL { ?film wdt:P1476 ?originalTitle }
   OPTIONAL { ?film wdt:P495 ?country . ?country rdfs:label ?countryName . FILTER(LANG(?countryName) = "en") }
   OPTIONAL { ?film wdt:P136 ?genre . ?genre rdfs:label ?genreName . FILTER(LANG(?genreName) = "en") }
 }
-GROUP BY ?film ?title ?imdb ?sitelinks
+GROUP BY ?film ?sitelinks
 `;
+}
+
+/** Latin letters only: the site is in English, and a slug needs something to hold. */
+const readable = (v: string | undefined) => (v && /[a-z0-9]/i.test(v) && !/[^\p{Script=Latin}\p{Script=Common}\p{M}]/u.test(v) ? v : null);
+
+/**
+ * A project is taken once it has a release *day*. Wikidata stores "sometime in
+ * 2027" as 1 January, and that is what an unmade film carries for years.
+ */
+function isScheduled(types: string, date: Date): boolean {
+  const onlyProject = types.split("; ").every((t) => t.endsWith(`/${FILM_PROJECT}`));
+  return !onlyProject || !(date.getUTCMonth() === 0 && date.getUTCDate() === 1);
 }
 
 /**
@@ -201,7 +247,7 @@ interface Row {
   qid: string;
   title: string;
   originalTitle: string | null;
-  imdbId: string;
+  imdbId: string | null;
   releaseDate: Date;
   runtime: number | null;
   directors: string[];
@@ -276,6 +322,9 @@ async function askQlever(sparql: string, year: number) {
   return (await res.json()) as { results: { bindings: Binding[] } };
 }
 
+/** Films with no name an English page can print, reported so they are not lost quietly. */
+const untitled: string[] = [];
+
 function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
   // Keyed by QID: a film with two IMDb ids on Wikidata (it happens) comes back
   // as two otherwise identical rows, and grouping cannot collapse what it groups
@@ -288,10 +337,17 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
     // country, which is why this is MIN() in the query and not a plain column:
     // grouping on the raw date returned Pulp Fiction three times.
     const iso = b.first?.value;
-    if (!qid || !/^Q[1-9][0-9]*$/.test(qid) || !iso || !b.title?.value || !b.imdb?.value) continue;
+    if (!qid || !/^Q[1-9][0-9]*$/.test(qid) || !iso) continue;
+    const title = b.title?.value ?? b.titleAny?.value ?? readable(b.original?.value);
+    if (!title) {
+      untitled.push(qid);
+      continue;
+    }
+    // Something has to say which film this is besides its name.
+    if (!b.imdb?.value && !b.directors?.value) continue;
 
     const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) continue;
+    if (Number.isNaN(date.getTime()) || !isScheduled(b.types?.value ?? "", date)) continue;
 
     const list = (raw: string | undefined) =>
       (raw ?? "")
@@ -318,9 +374,9 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
     if (byQid.has(qid)) continue;
     byQid.set(qid, {
       qid,
-      title: b.title.value.slice(0, 300),
+      title: title.slice(0, 300),
       originalTitle: b.original?.value?.slice(0, 300) ?? null,
-      imdbId: b.imdb.value,
+      imdbId: b.imdb?.value ?? null,
       releaseDate: date,
       runtime: Number.isFinite(minutes) && minutes > 0 && minutes <= 1000 ? minutes : null,
       directors: list(b.directors?.value),
@@ -456,8 +512,8 @@ async function main() {
     fetched += rows.length;
 
     const fresh = rows.filter((r) => {
-      if (knownQids.has(r.qid) || knownImdb.has(r.imdbId)) return false;
-      knownImdb.add(r.imdbId);
+      if (knownQids.has(r.qid) || (r.imdbId && knownImdb.has(r.imdbId))) return false;
+      if (r.imdbId) knownImdb.add(r.imdbId);
       return true;
     });
     known += rows.length - fresh.length;
@@ -524,6 +580,9 @@ async function main() {
     `\nFetched ${fetched.toLocaleString("en-US")} · already known ${known.toLocaleString("en-US")} · inserted ${inserted.toLocaleString("en-US")}`,
   );
   console.log(`Library now holds ${total.toLocaleString("en-US")} films.`);
+  if (untitled.length > 0) {
+    console.log(`No English or Latin title yet: ${untitled.length} (${untitled.slice(0, 8).join(", ")}…)`);
+  }
   if (failedYears.length > 0) {
     console.warn(`Years that did not answer: ${failedYears.join(", ")} — rerun to pick them up.`);
   }
