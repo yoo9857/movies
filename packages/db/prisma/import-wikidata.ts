@@ -429,9 +429,12 @@ async function main() {
   // for. At a few hundred thousand rows this is a few megabytes and saves one
   // query per film.
   const existing = await prisma.movie.findMany({
-    select: { slug: true, wikidataId: true },
+    select: { slug: true, wikidataId: true, imdbId: true },
   });
   const knownQids = new Set(existing.map((m) => m.wikidataId).filter((q): q is string => !!q));
+  // Wikidata sometimes holds one film under two items (Maatrubhumi, 2026), and
+  // the second arrived here as "…-2026-2". The shared IMDb id gives it away.
+  const knownImdb = new Set(existing.map((m) => m.imdbId).filter((id): id is string => !!id));
   const mint = slugMinter(new Set(existing.map((m) => m.slug)));
   console.log(`Already here: ${existing.length} films (${knownQids.size} with a QID)\n`);
 
@@ -452,7 +455,11 @@ async function main() {
     }
     fetched += rows.length;
 
-    const fresh = rows.filter((r) => !knownQids.has(r.qid));
+    const fresh = rows.filter((r) => {
+      if (knownQids.has(r.qid) || knownImdb.has(r.imdbId)) return false;
+      knownImdb.add(r.imdbId);
+      return true;
+    });
     known += rows.length - fresh.length;
 
     if (!DRY && fresh.length > 0) {
