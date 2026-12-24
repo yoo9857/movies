@@ -16,6 +16,7 @@ import { Collaborators, type Collaborator } from "@/components/person/Collaborat
 import { PersonStats, type RatedFilm } from "@/components/person/PersonStats";
 import { isArchivedPost } from "@/lib/news-archive";
 import { personIsIndexable } from "@/lib/people-index";
+import { reviewIsIndexable } from "@/lib/review-index";
 import { rankedRoles } from "@/lib/person-roles";
 import {
   absUrl,
@@ -63,7 +64,7 @@ const movieSelect = {
   releaseDate: true,
   reviews: {
     where: { status: "PUBLISHED" as const },
-    select: { rating: true },
+    select: { rating: true, content: true },
   },
 };
 
@@ -297,11 +298,9 @@ export async function generateMetadata(props: {
     bio: person.bio,
     notes: person.notes,
     writtenAbout: (await getWritingAbout(person.id)).filter((p) => !isArchivedPost(p)).length,
-    fame: person.fame,
-    castRoles: person.castRoles.map((c) => ({ reviewed: c.movie.reviews.length > 0 })),
     crewRoles: person.crewRoles.map((c) => ({
       job: c.job,
-      reviewed: c.movie.reviews.length > 0,
+      reviewed: c.movie.reviews.some(reviewIsIndexable),
     })),
   });
 

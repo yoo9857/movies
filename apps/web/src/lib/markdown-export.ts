@@ -10,6 +10,7 @@
 // attribute a quote (author, date, rating, canonical URL) above the prose, where
 // they can be read without parsing the body at all.
 
+import { bylineName, HOUSE_VOICE_NOTE, isHouseVoice } from "./house-voices";
 import { absUrl, isoDay, plainText } from "./seo";
 import { SITE_NAME, SITE_URL } from "./site";
 
@@ -115,7 +116,7 @@ export interface ReviewExport {
 
 export function reviewToMarkdown(review: ReviewExport): string {
   const m = review.movie;
-  const author = review.author.displayName ?? review.author.username;
+  const author = bylineName(review.author);
   const releaseYear = year(m.releaseDate);
 
   const head = frontMatter([
@@ -163,6 +164,8 @@ export function reviewToMarkdown(review: ReviewExport): string {
     "",
     `**${author}** on *${m.title}*${releaseYear ? ` (${releaseYear})` : ""} — **${review.rating.toFixed(1)}/10** (${stars(review.rating)} of 5 stars)`,
     "",
+    isHouseVoice(review.author.username) ? `*${HOUSE_VOICE_NOTE}*` : null,
+    isHouseVoice(review.author.username) ? "" : null,
     review.verdict ? `> ${review.verdict}` : null,
     review.verdict ? "" : null,
     review.excerpt && review.excerpt !== review.verdict ? `*${review.excerpt}*` : null,
@@ -182,7 +185,7 @@ export function reviewToMarkdown(review: ReviewExport): string {
     m.imdbId ? `IMDb: https://www.imdb.com/title/${m.imdbId}/` : null,
     "",
     `Published by ${SITE_NAME} — ${absUrl(`/reviews/${review.slug}`)}`,
-    `Review © ${author}. Film metadata supplied by TMDB.`,
+    `Review © ${author}. Film facts from Wikidata.`,
   ];
 
   return `${body.filter((line) => line !== null).join("\n")}\n`;
@@ -352,12 +355,12 @@ export function movieToMarkdown(movie: MovieExport): string {
   } else {
     if (avg != null) {
       lines.push(
-        `Fandom rating: **${avg.toFixed(2)}/10** (${stars(avg)} of 5) from ${movie.reviews.length} review${movie.reviews.length === 1 ? "" : "s"} — the plain average of every published rating.`,
+        `CinePixo rating (AI house voices included): **${avg.toFixed(2)}/10** (${stars(avg)} of 5) from ${movie.reviews.length} review${movie.reviews.length === 1 ? "" : "s"} — the plain average of every published rating.`,
         "",
       );
     }
     for (const r of movie.reviews) {
-      const author = r.author.displayName ?? r.author.username;
+      const author = bylineName(r.author);
       lines.push(
         `- **${r.rating.toFixed(1)}/10** — [${r.title}](${absUrl(`/reviews/${r.slug}`)}) by ${author}${r.publishedAt ? `, ${isoDay(r.publishedAt)}` : ""}`,
       );
@@ -498,7 +501,7 @@ export function personToMarkdown(person: PersonExport): string {
     lines.push("Nothing written about their work here yet.", "");
   } else {
     for (const r of person.reviews) {
-      const author = r.author.displayName ?? r.author.username;
+      const author = bylineName(r.author);
       lines.push(
         `- **${r.rating.toFixed(1)}/10** — [${r.title}](${absUrl(`/reviews/${r.slug}`)}) on *${r.filmTitle}* by ${author}${r.publishedAt ? `, ${isoDay(r.publishedAt)}` : ""}`,
       );
@@ -630,7 +633,7 @@ export function postTrustMarkdown(
  * either way, the claim arrives with its receipts.
  */
 export function postToMarkdown(post: PostExport): string {
-  const author = post.author.displayName ?? post.author.username;
+  const author = bylineName(post.author);
 
   const head = frontMatter([
     ["title", post.title],
@@ -658,6 +661,7 @@ export function postToMarkdown(post: PostExport): string {
   lines.push(
     `By ${author}${post.publishedAt ? `, ${isoDay(post.publishedAt)}` : ""} · ${post.categoryLabel}`,
     "",
+    ...(isHouseVoice(post.author.username) ? [`*${HOUSE_VOICE_NOTE}*`, ""] : []),
     exportMarkdownBody(post.content).trim(),
     "",
   );

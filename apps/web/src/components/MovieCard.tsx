@@ -65,7 +65,7 @@ export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number
           )}
           <p className="mt-1 text-xs text-muted">
             {movie.reviewCount > 0
-              ? `${movie.reviewCount} fandom review${movie.reviewCount === 1 ? "" : "s"}`
+              ? `${movie.reviewCount} review${movie.reviewCount === 1 ? "" : "s"}`
               : "No reviews yet — write the first"}
           </p>
         </div>

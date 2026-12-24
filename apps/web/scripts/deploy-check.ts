@@ -293,7 +293,7 @@ const CHECKS: Check[] = [
   // walkable and not indexable. Both directions matter — a regression that
   // marks *everything* noindex would silently delist the library's entry points.
   { path: "/movies", expect: indexable },
-  { path: "/movies?genre=Drama", expect: indexable },
+  { path: "/movies?genre=Drama", expect: notIndexable },
   { path: "/movies?page=2", expect: notIndexable },
   { path: "/movies?genre=Drama&decade=1990", expect: notIndexable },
   { path: "/people", expect: indexable },

@@ -31,7 +31,7 @@ export const SITE_DESCRIPTION =
 /// answer engine has room for more than a meta description: llms.txt, the
 /// Organization node, feed channel descriptions.
 export const SITE_ABOUT =
-  "CinePixo is an independent, English-language home for film criticism as a craft. Members publish long-form, signed reviews of individual films — argued and structured, not scored in passing — rated from 0 to 10 in half-point steps and shown on a five-star scale. Alongside the writing, CinePixo keeps a film library with full credits (direction, screenplay, cinematography, editing, score and cast) and a directory of the critics whose work set the standard. It is built for people who take film seriously: critics and reviewers, programmers and filmmakers, performers, and readers who stay for the writing after the credits.";
+  "CinePixo is an independent, English-language home for film criticism as a craft. It publishes long-form reviews of individual films, by members and by labelled AI house voices, rated from 0 to 10 in half-point steps and shown on a five-star scale. Alongside the writing, CinePixo keeps a film library with full credits (direction, screenplay, cinematography, editing, score and cast) and a directory of the critics whose work set the standard. It is built for people who take film seriously: critics and reviewers, programmers and filmmakers, performers, and readers who stay for the writing after the credits.";
 
 /// BCP 47 for <html lang> and schema.org inLanguage.
 export const SITE_LANG = "en";

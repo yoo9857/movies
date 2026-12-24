@@ -5,7 +5,7 @@
 //   npm run db:write-reviews -- --film=x --again    # a second voice, on purpose
 //   npm run db:write-reviews -- --limit=4 --dry    # generate, print, write nothing
 //   npm run db:write-reviews -- --drafts=x.json    # import prose written elsewhere as drafts
-//   npm run db:write-reviews -- --film=x --notes=n.txt  # with a viewer's own notes
+//   npm run db:write-reviews -- --film=x --notes=n.txt  # --byline=me: a viewer's own notes
 //
 // The desk has four house critics — Vera Lindqvist (form), Marcus Reid (the
 // Saturday-night crowd), Amara Osei (lineage), Dorothy Kwan (the skeptic) —
@@ -58,6 +58,8 @@ const DRAFTS = strArg("drafts");
 // questions in Korean, the shape of a Naver-style viewing diary, because the
 // shape is the borrowable part of those reviews and the experience is not.
 const NOTES = strArg("notes");
+/** Whose viewing the notes describe. Their review is signed by them. */
+const BYLINE = strArg("byline");
 const DRY = process.argv.includes("--dry");
 /** Deliberately add another critic's take to a film that already has one. */
 const AGAIN = process.argv.includes("--again");
@@ -216,7 +218,11 @@ async function generate(persona: (typeof PERSONAS)[number], film: {
 }, notes: string | null): Promise<z.infer<typeof draftSchema>> {
   const year = film.releaseDate ? new Date(film.releaseDate).getFullYear() : "unknown year";
   const prompt = [
-    persona.voice,
+    ...(notes
+      ? [
+          "You are turning a real viewer's own notes into an English review that they will sign. The judgements, the reactions and the reasons are theirs: keep their opinion, their emphasis and their plain way of talking, and add no opinion they did not express. Propose the rating their notes imply; they will confirm it.",
+        ]
+      : [persona.voice]),
     "",
     `Write a review of the film "${film.title}" (${year})${film.director ? `, directed by ${film.director}` : ""}.`,
     film.genres.length > 0 ? `Genres: ${film.genres.join(", ")}.` : "",
@@ -228,7 +234,7 @@ async function generate(persona: (typeof PERSONAS)[number], film: {
     "- 500-800 words of review prose in Markdown, with two or three `##` section headings.",
     "- Write only about things that are true of this film; if you are not certain of a detail, do not assert it.",
     "- No plot spoilers beyond the first act; allude to late developments without describing them.",
-    "- Rate 0-10 in half-point steps, as your persona would.",
+    notes ? "- Rate 0-10 in half-point steps." : "- Rate 0-10 in half-point steps, as your persona would.",
     "- The review is in English.",
     "",
     ...IMMEDIACY,
@@ -261,6 +267,15 @@ async function main() {
   // Notes describe one viewing of one film; spread over a queue they would put
   // the same evening into every review in it.
   if (NOTES && (!FILM || drafts)) throw new Error("--notes needs --film, and cannot be combined with --drafts");
+  // A real evening is never signed by a fictional critic: seventeen were, on
+  // 2026-12-11, out of the owner's own viewing diary.
+  if (NOTES && (!BYLINE || PERSONAS.some((p) => p.username === BYLINE)))
+    throw new Error("--notes needs --byline=<username> of the member who watched it, not a house voice");
+  if (BYLINE && !NOTES) throw new Error("--byline is for --notes");
+  const viewer = BYLINE
+    ? await prisma.user.findUnique({ where: { username: BYLINE }, select: { id: true } })
+    : null;
+  if (BYLINE && !viewer) throw new Error(`no member called ${BYLINE} — register the account first`);
   const notes = NOTES ? readFileSync(jobFile(NOTES), "utf8").trim() || null : null;
   console.log(
     drafts
@@ -377,7 +392,7 @@ async function main() {
 
       if (DRY) {
         console.log(
-          `\n— ${film.title} · by ${persona.username} · ★${draft.rating}\n${draft.title}\n${draft.verdict}\n${draft.content.slice(0, 300)}…`,
+          `\n— ${film.title} · by ${BYLINE ?? persona.username} · ★${draft.rating}\n${draft.title}\n${draft.verdict}\n${draft.content.slice(0, 300)}…`,
         );
         created += 1;
         continue;
@@ -402,13 +417,13 @@ async function main() {
           publishedAt: null,
           createdAt: when,
           viewCount: 0,
-          authorId: persona.user!.id,
+          authorId: viewer?.id ?? persona.user!.id,
           movieId: film.id,
         },
       });
       created += 1;
       console.log(
-        `draft: /admin/reviews — ${film.title} · ${persona.username} · ★${draft.rating}`,
+        `draft: /admin/reviews — ${film.title} · ${BYLINE ?? persona.username} · ★${draft.rating}`,
       );
     } catch (e) {
       skipped.push(`${film.title}: ${(e as Error).message.slice(0, 160)}`);

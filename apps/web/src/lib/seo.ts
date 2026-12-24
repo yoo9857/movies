@@ -20,6 +20,7 @@
 //    property: it asserts "this is blank" instead of "we don't know"
 
 import type { Metadata } from "next";
+import { bylinePortrait, HOUSE_VOICE_NOTE, isHouseVoice } from "./house-voices";
 import {
   CONTACT_EMAIL,
   SITE_ABOUT,
@@ -564,15 +565,17 @@ export function memberNode(member: {
   reviewCount?: Nullable<number>;
 }): JsonLdNode {
   const path = `/writers/${member.username}`;
-  const desk = member.username === "cinepixo";
+  // A house voice is a pen name of the publication, never a `Person`.
+  const voice = isHouseVoice(member.username);
+  const desk = member.username === "cinepixo" || voice;
   return compact({
     "@type": desk ? "Organization" : "Person",
     "@id": memberEntityId(member.username),
     url: absUrl(path),
     name: member.displayName ?? member.username,
     alternateName: member.displayName ? member.username : undefined,
-    description: clamp(member.bio ?? undefined, 300),
-    image: hosted(member.avatarUrl),
+    description: voice ? HOUSE_VOICE_NOTE : clamp(member.bio ?? undefined, 300),
+    image: hosted(bylinePortrait(member)),
     mainEntityOfPage: ref(pageId(path)),
     memberOf: desk ? undefined : ref(ORG_ID),
     parentOrganization: desk ? ref(ORG_ID) : undefined,

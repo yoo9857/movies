@@ -6,6 +6,7 @@
 // image — no namespace extensions required.
 //
 // Spec: https://www.jsonfeed.org/version/1.1/
+import { bylineName } from "@/lib/house-voices";
 import { prisma } from "@cinepixo/db";
 import {
   POST_CATEGORY_LABELS,
@@ -151,7 +152,7 @@ type TopicRow = {
 function buildItems(reviews: ReviewRow[], posts: PostRow[], topics: TopicRow[]) {
   const reviewItems = reviews.map((r) => {
     const url = absUrl(`/reviews/${r.slug}`);
-    const author = r.author.displayName ?? r.author.username;
+    const author = bylineName(r.author);
     const year = r.movie.releaseDate ? new Date(r.movie.releaseDate).getFullYear() : null;
     return {
       date: r.publishedAt ?? new Date(0),
@@ -187,7 +188,7 @@ function buildItems(reviews: ReviewRow[], posts: PostRow[], topics: TopicRow[]) 
 
   const postItems = posts.map((p) => {
     const url = absUrl(`/blog/${p.slug}`);
-    const author = p.author.displayName ?? p.author.username;
+    const author = bylineName(p.author);
     return {
       date: p.publishedAt ?? new Date(0),
       item: {

@@ -1,5 +1,6 @@
 // Credits-roll index — the default vessel for review lists.
 // Numbers reflect the active sort order (information, not decoration).
+import { bylineName } from "@/lib/house-voices";
 import { toStarScale } from "@cinepixo/shared";
 import Link from "next/link";
 
@@ -40,7 +41,7 @@ export function ReviewIndex({
               <span className="text-sm text-muted">
                 {showMovie && r.movie ? ` · ${r.movie.title}${year ? ` (${year})` : ""}` : ""}
                 {" · "}
-                {r.author.displayName ?? r.author.username}
+                {bylineName(r.author)}
               </span>
             </span>
             <span className="font-mono text-sm text-accent tabular-nums">

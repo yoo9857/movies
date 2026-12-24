@@ -10,20 +10,16 @@ import { movieBrowseIsIndexable, peopleBrowseIsIndexable } from "@/lib/browse-in
  * of writing. The individual film and person pages had been `noindex` since the
  * bulk import landed; the listings that enumerate them had been missed.
  *
- * Both directions are pinned deliberately. Over-correcting is the other
- * regression: mark the facet fronts `noindex` too and the library loses the
- * thirty-two entry points the sitemap submits, which is a traffic loss that
- * looks like nothing from the inside.
+ * Both directions are pinned: the bare listings must stay offered.
  */
 describe("movieBrowseIsIndexable", () => {
-  it("offers exactly the states the sitemap submits", () => {
-    // The unfiltered front.
+  it("offers exactly the state the sitemap submits: the unfiltered front", () => {
     expect(movieBrowseIsIndexable("", null, 1)).toBe(true);
-    // One facet deep, either axis — "westerns", "films from the 1990s".
-    expect(movieBrowseIsIndexable("Western", null, 1)).toBe(true);
-    expect(movieBrowseIsIndexable("Science Fiction", null, 1)).toBe(true);
-    expect(movieBrowseIsIndexable("", 1990, 1)).toBe(true);
-    expect(movieBrowseIsIndexable("", 1900, 1)).toBe(true);
+  });
+
+  it("does not offer a facet, which is an import with a heading", () => {
+    expect(movieBrowseIsIndexable("Western", null, 1)).toBe(false);
+    expect(movieBrowseIsIndexable("", 1990, 1)).toBe(false);
   });
 
   it("keeps pagination out of the index on every facet", () => {
@@ -44,7 +40,7 @@ describe("movieBrowseIsIndexable", () => {
     // library has no year-0 films, but the guard is a `!= null` for a reason and
     // a later refactor should not be free to loosen it.
     expect(movieBrowseIsIndexable("Drama", 0, 1)).toBe(false);
-    expect(movieBrowseIsIndexable("", 0, 1)).toBe(true);
+    expect(movieBrowseIsIndexable("", 0, 1)).toBe(false);
   });
 });
 

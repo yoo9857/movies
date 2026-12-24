@@ -1,3 +1,4 @@
+import { bylineName } from "@/lib/house-voices";
 import Link from "next/link";
 import { Poster } from "./Poster";
 import { StarRating } from "./StarRating";
@@ -37,7 +38,7 @@ export function ReviewCard({ review }: { review: ReviewCardData }) {
         )}
         <div className="mt-auto flex items-center gap-3 pt-2 text-xs text-muted">
           <StarRating rating={review.rating} />
-          <span>by {review.author.displayName ?? review.author.username}</span>
+          <span>by {bylineName(review.author)}</span>
           {date && <time dateTime={date.toISOString()}>{date.toLocaleDateString("en-US")}</time>}
         </div>
       </div>

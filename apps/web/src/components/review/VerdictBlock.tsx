@@ -30,13 +30,7 @@ export function VerdictBlock({
           </p>
         ) : (
           <p className="mt-1.5 text-lg font-semibold leading-snug text-muted">
-            {stars >= 4.5
-              ? "One for the shelf."
-              : stars >= 3.5
-                ? "Worth your evening."
-                : stars >= 2.5
-                  ? "Mixed, but it has its moments."
-                  : "Hard to recommend."}
+            Rated {stars.toFixed(1)} of 5 by the reviewer.
           </p>
         )}
         {spoilers !== "NONE" && (

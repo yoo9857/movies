@@ -37,15 +37,15 @@ const TRAIL: Crumb[] = [{ name: "About" }];
 const FAQ = [
   {
     q: "What is CinePixo?",
-    a: "CinePixo is an independent, English-language site for film criticism. Members publish long-form, signed reviews of individual films, and each review carries a rating and a one-line verdict. Alongside the writing there is a film library with full credits and a directory of the critics the community follows.",
+    a: "CinePixo is an independent, English-language site for film criticism. It publishes long-form reviews of individual films — some by members, most so far by our labelled AI house voices — each with a rating and a one-line verdict. Alongside the writing there is a film library with full credits and a directory of the critics the community follows.",
   },
   {
     q: "How does the CinePixo rating scale work?",
     a: "Reviews are scored from 0 to 10 in half-point steps and displayed on a five-star scale, so 9.5 out of 10 is shown as four and three-quarter stars. Half-points exist because the distance between a 7 and an 8 is where most disagreement actually lives.",
   },
   {
-    q: "What is a fandom score?",
-    a: "The fandom score for a film is the plain average of every published review's rating for it — no weighting, no secret formula. It is shown together with the distribution, because an average of four stars that splits the room is a different film from one that doesn't.",
+    q: "What is the CinePixo score?",
+    a: "The plain average of every published review's rating for a film, AI house voices included — no weighting, no secret formula. It is shown together with the distribution, because an average of four stars that splits the room is a different film from one that doesn't.",
   },
   {
     q: "How is the top-rated ranking calculated?",
@@ -65,7 +65,7 @@ const FAQ = [
   },
   {
     q: "Who can publish a review on CinePixo?",
-    a: "Any member with an account can publish. Reviews are written in Markdown, signed with the author's name, and are not ordered by an algorithmic feed — the index is chronological and the rankings are stated arithmetic.",
+    a: "Any member with an account can publish. Four house bylines — Vera Lindqvist, Marcus Reid, Amara Osei and Dorothy Kwan — are not people: they are pen names whose reviews are written with AI, and they are labelled that way. Reviews are written in Markdown, signed with the author's name, and are not ordered by an algorithmic feed — the index is chronological and the rankings are stated arithmetic.",
   },
   {
     q: "Where does the film data come from?",

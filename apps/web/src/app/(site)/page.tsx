@@ -1,3 +1,4 @@
+import { bylineName } from "@/lib/house-voices";
 import { prisma } from "@cinepixo/db";
 import { toStarScale } from "@cinepixo/shared";
 import type { Metadata } from "next";
@@ -10,6 +11,8 @@ import { Poster } from "@/components/Poster";
 import { Rail } from "@/components/Rail";
 import { PostRow } from "@/components/blog/PostRow";
 import { StarRating } from "@/components/StarRating";
+import { NOT_ARCHIVED } from "@/lib/news-archive";
+import { reviewIsIndexable } from "@/lib/review-index";
 import {
   blogNode,
   graph,
@@ -172,22 +175,23 @@ const postSelect = {
 const STALE_NEWS_DAYS = 30;
 
 export default async function HomePage() {
-  const [latest, newestPosts, evergreenPosts, shelf, topRated, critics, counts] = await Promise.all([
+  const [published, newestPosts, evergreenPosts, shelf, topRated, critics, counts] = await Promise.all([
     prisma.review.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { publishedAt: "desc" },
-      take: 14,
-      select: reviewSelect,
+      // Over-read, because one-line notes are dropped below.
+      take: 24,
+      select: { ...reviewSelect, content: true },
     }),
     prisma.post.findMany({
-      where: { status: "PUBLISHED" },
+      where: { status: "PUBLISHED", ...NOT_ARCHIVED },
       orderBy: { publishedAt: "desc" },
       take: 4,
       select: postSelect,
     }),
     // The shelves whose pieces do not expire: craft, arguments, what to watch.
     prisma.post.findMany({
-      where: { status: "PUBLISHED", category: { in: ["CRAFT", "ISSUE", "WATCHLIST"] } },
+      where: { status: "PUBLISHED", ...NOT_ARCHIVED, category: { in: ["CRAFT", "ISSUE", "WATCHLIST"] } },
       orderBy: { publishedAt: "desc" },
       take: 4,
       select: postSelect,
@@ -197,6 +201,11 @@ export default async function HomePage() {
     prisma.critic.findMany({ orderBy: { name: "asc" }, take: 12 }),
     siteCounts(),
   ]);
+
+  // A note is published and linked, but the front page leads with criticism.
+  const latest = published
+    .filter(reviewIsIndexable)
+    .slice(0, 14);
 
   // Billboard: newest review whose film can actually dress the stage — our own
   // artwork with a trailer to play behind it beats artwork alone beats neither.
@@ -305,7 +314,7 @@ export default async function HomePage() {
                     ? ` (${new Date(billboard.movie.releaseDate).getFullYear()})`
                     : ""}
                 </span>
-                <span>by {billboard.author.displayName ?? billboard.author.username}</span>
+                <span>by {bylineName(billboard.author)}</span>
               </div>
               <div className="mt-7 flex gap-3">
                 <Link
@@ -455,7 +464,7 @@ export default async function HomePage() {
                     <p className="mt-1.5 font-mono text-xs text-accent">
                       ★ {toStarScale(r.rating).toFixed(1)}
                       <span className="ml-2 text-muted">
-                        {r.author.displayName ?? r.author.username}
+                        {bylineName(r.author)}
                       </span>
                     </p>
                   </div>
@@ -483,7 +492,7 @@ export default async function HomePage() {
               >
                 {lead.title}
               </Link>{" "}
-              · {lead.movie.title} · by {lead.author.displayName ?? lead.author.username} ·{" "}
+              · {lead.movie.title} · by {bylineName(lead.author)} ·{" "}
               <StarRating rating={lead.rating} showNumber={false} />
             </p>
           </div>
@@ -530,7 +539,7 @@ export default async function HomePage() {
       {/* ── ⑤a Top rated — rank numerals layered behind posters ── */}
       {topRated.length > 0 && (
         <Rail
-          title="Top rated by the fandom"
+          title="Top rated on CinePixo"
           action={
             <span className="hidden font-mono text-[10px] text-muted sm:inline">
               avg ★ weighted by review count

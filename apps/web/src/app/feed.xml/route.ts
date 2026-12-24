@@ -7,6 +7,7 @@
 // most of that, hence the three namespaces.
 //
 // See /feed.json for the same content without the namespace gymnastics.
+import { bylineName } from "@/lib/house-voices";
 import { prisma } from "@cinepixo/db";
 import { POST_CATEGORY_LABELS, POST_FORMAT_LABELS } from "@cinepixo/shared";
 import { exportMarkdownBody, postTrustMarkdown } from "@/lib/markdown-export";
@@ -113,7 +114,7 @@ export async function GET() {
   const reviewItems = reviews
     .map((r) => {
       const url = absUrl(`/reviews/${r.slug}`);
-      const author = r.author.displayName ?? r.author.username;
+      const author = bylineName(r.author);
       const summary = clamp(r.verdict ?? r.excerpt ?? plainText(r.content), 400) ?? r.title;
       const poster = hosted(r.movie.image) ?? posterUrl(r.movie.posterPath, "w342");
       const year = r.movie.releaseDate ? new Date(r.movie.releaseDate).getFullYear() : null;
@@ -147,7 +148,7 @@ export async function GET() {
 
   const postItems = posts.map((p) => {
     const url = absUrl(`/blog/${p.slug}`);
-    const author = p.author.displayName ?? p.author.username;
+    const author = bylineName(p.author);
     const summary = clamp(p.dek ?? plainText(p.content), 400) ?? p.title;
     const hero = hosted(p.image);
 

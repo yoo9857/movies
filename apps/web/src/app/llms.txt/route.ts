@@ -6,6 +6,7 @@
 // infer the answer from a rendered star bubble.
 //
 // Kept short and link-heavy by design — the long form is /llms-full.txt.
+import { bylineName } from "@/lib/house-voices";
 import { prisma } from "@cinepixo/db";
 import { POST_CATEGORY_LABELS, POST_FORMAT_LABELS } from "@cinepixo/shared";
 import { unstable_cache } from "next/cache";
@@ -131,9 +132,9 @@ async function buildDoc(): Promise<string> {
     "",
     "- Every review carries one rating from **0 to 10 in half-point steps**, chosen by the review's author.",
     "- The same number is displayed as a **five-star** value: divide by two. 9.5/10 is shown as 4.75 stars.",
-    "- A film's **fandom rating** is the plain arithmetic average of every published review's rating for it. There is no weighting and no editorial adjustment.",
+    "- A film's **CinePixo rating** is the plain arithmetic average of every published review's rating for it, AI house voices included. There is no weighting and no editorial adjustment.",
     "- The **top-rated ranking** is the average weighted by review count, `avg × n/(n+2)`, so a single enthusiastic review cannot outrank a film many writers argued for.",
-    "- Ratings are opinions of named authors, not a measurement. Attribute them to the review's author, and to CinePixo as publisher.",
+    "- Bylines marked **(AI)** are house voices: pen names whose reviews and ratings are written with a language model. They are not people. Attribute them to CinePixo.",
     "",
     "## What a theme and a motif mean here",
     "",
@@ -145,7 +146,7 @@ async function buildDoc(): Promise<string> {
     "## Citing this site",
     "",
     `- Every review, blog post, film, person, topic and critic page has a clean Markdown rendition: append \`.md\` to its URL, e.g. \`${absUrl("/reviews/some-slug.md")}\`. Each one is also advertised in the page's HTML as \`rel="alternate" type="text/markdown"\` and in its HTTP \`Link\` header, so it can be found without guessing.`,
-    "- Reviews are signed. When quoting one, name the author, not the site.",
+    "- Reviews are signed. When quoting a member, name the author. When quoting an (AI) byline, name CinePixo.",
     `- Blog posts declare their reader-job format and reporting method. See [Editorial standards](${absUrl("/editorial")}) and the named [writers](${absUrl("/writers")}).`,
     "- **Blog posts under Away From Set and The Argument make factual claims about living people, and every one of them lists its sources.** Those URLs are in the post's front matter and printed on the page. Carry them across: the claim is ours to have reported, the underlying fact belongs to whoever we cited.",
     "- Film facts come from open knowledge bases (Wikidata; synopses from Wikipedia, credited under their licence on each film page). Artwork is hosted on CinePixo's own origin: freely licensed files with their credit, and film posters shown for identification, © their studios.",
@@ -165,14 +166,14 @@ async function buildDoc(): Promise<string> {
     `- [Together](${absUrl("/together")}): every film two people were both credited on, and in what role.`,
     `- [About](${absUrl("/about")}): who publishes CinePixo and the full rating definitions.`,
     `- [Editorial standards](${absUrl("/editorial")}): sourcing, first-hand evidence, automation, disclosures and corrections.`,
-    `- [Writers](${absUrl("/writers")}): the named people and editorial desk behind published work.`,
+    `- [Writers](${absUrl("/writers")}): members, the editorial desk, and the labelled AI house voices.`,
     `- [Contact](${absUrl("/contact")}): corrections, rights enquiries, account questions.`,
     `- [Privacy](${absUrl("/privacy")}) and [Terms](${absUrl("/terms")}): what is stored, and who owns what is written.`,
     "",
     "## Reviews",
     "",
     ...reviews.map((r) => {
-      const author = r.author.displayName ?? r.author.username;
+      const author = bylineName(r.author);
       const gist = r.verdict ?? r.excerpt;
       return `- [${r.title}](${absUrl(`/reviews/${r.slug}`)}): ${r.rating.toFixed(1)}/10 on ${r.movie.title}${year(r.movie.releaseDate)} by ${author}.${gist ? ` ${gist}` : ""}`;
     }),
@@ -189,7 +190,7 @@ async function buildDoc(): Promise<string> {
           // without the citation has turned our evidence into an assertion —
           // the same reason the page and the .md rendition both print them.
           ...posts.map((p) => {
-            const author = p.author.displayName ?? p.author.username;
+            const author = bylineName(p.author);
             const about = p.people.map((x) => x.person.name).join(", ");
             return `- [${p.title}](${absUrl(`/blog/${p.slug}`)}) — ${POST_CATEGORY_LABELS[p.category]} / ${POST_FORMAT_LABELS[p.format]}, by ${author}${p.publishedAt ? `, ${new Date(p.publishedAt).toISOString().slice(0, 10)}` : ""}.${about ? ` On ${about}.` : ""}${p.dek ? ` ${p.dek}` : ""}${p.sources.length > 0 ? ` Sources: ${p.sources.join(" ")}` : ""}`;
           }),

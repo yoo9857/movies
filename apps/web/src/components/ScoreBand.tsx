@@ -31,7 +31,7 @@ export function ScoreBand({ ratings }: { ratings: number[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-8 gap-y-6">
       {stars != null ? (
-        <ScoreMark value={stars} tone="fandom" label="fandom score" size={104} />
+        <ScoreMark value={stars} tone="fandom" label="CinePixo score" size={104} />
       ) : (
         <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full border border-dashed border-line font-mono text-[10px] uppercase tracking-widest text-muted">
           unrated
@@ -62,7 +62,7 @@ export function ScoreBand({ ratings }: { ratings: number[] }) {
       {count > 0 && (
         <div className="ml-auto w-full max-w-44">
           <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-            How the fandom split
+            How the ratings split
           </p>
           <RatingHistogram ratings={ratings} height={52} />
         </div>

@@ -39,6 +39,8 @@ import {
   topicEntityId,
   webPageNode,
 } from "@/lib/seo";
+import { ratedByPeople } from "@/lib/house-voices";
+import { reviewIsIndexable } from "@/lib/review-index";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +97,8 @@ const movieInclude = {
       slug: true,
       title: true,
       rating: true,
+      // Read only to decide indexing: a one-line note does not earn it.
+      content: true,
       publishedAt: true,
       author: { select: { username: true, displayName: true } },
     },
@@ -151,7 +155,7 @@ export async function generateMetadata(props: {
      * `noindex, follow` — reachable, browsable, linked, crawled onward from, and
      * not offered as a destination. The sitemap applies the same rule.
      */
-    noIndex: movie.reviews.length === 0 && movie.topics.length === 0,
+    noIndex: !movie.reviews.some(reviewIsIndexable) && movie.topics.length === 0,
     // No `images`: the segment's `opengraph-image.tsx` draws the house card,
     // which carries the fandom score a bare still cannot.
 
@@ -357,7 +361,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
       crew: movie.crew.map((c) => ({ ...c, personSlug: c.person?.slug })),
       companies,
       videos: movie.videos,
-      fandom,
+      fandom: ratedByPeople(movie.reviews) ? fandom : undefined,
       reviewIds: movie.reviews.map((r) => reviewEntityId(r.slug)),
       // References only — the DefinedTerm node with the definition in it lives
       // on the topic's page, which is where the definition is rendered.
@@ -753,7 +757,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             </Link>
           }
         >
-          Fandom reviews · {movie.reviews.length}
+          Reviews · {movie.reviews.length}
         </SectionHead>
         {movie.reviews.length === 0 ? (
           <p className="mt-4 text-muted">No reviews yet — be the first.</p>

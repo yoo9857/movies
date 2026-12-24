@@ -26,7 +26,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const SORTS = {
-  fandom: "Fandom rating",
+  fandom: "CinePixo rating",
   reviews: "Most reviewed",
   recent: "Recently added",
   year: "Release year",

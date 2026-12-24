@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
+import { bylinePortrait, HOUSE_VOICE_LABEL, isHouseVoice } from "@/lib/house-voices";
 import {
   breadcrumbNode,
   type Crumb,
@@ -17,7 +18,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const DESCRIPTION =
-  "The writers publishing CinePixo reviews and editorial features, with their backgrounds and complete bylines.";
+  "Who signs the reviews and features on CinePixo: members, the editorial desk, and our labelled AI house voices.";
 
 export const metadata: Metadata = pageMetadata({
   path: "/writers",
@@ -94,7 +95,7 @@ export default async function WritersPage() {
       entries: writers.map((writer) => ({
         path: `/writers/${writer.username}`,
         name: writer.displayName ?? writer.username,
-        image: writer.avatarUrl,
+        image: bylinePortrait(writer),
         entityId: memberEntityId(writer.username),
       })),
     }),
@@ -119,12 +120,15 @@ export default async function WritersPage() {
               href={`/writers/${writer.username}`}
               className="group flex items-start gap-4 py-7"
             >
-              <Avatar src={writer.avatarUrl} name={name} size={64} />
+              <Avatar src={bylinePortrait(writer)} name={name} size={64} />
               <span className="min-w-0 flex-1">
                 <span className="text-xl font-semibold transition-colors group-hover:text-accent">
                   {name}
                 </span>
                 <span className="ml-2 font-mono text-[11px] text-muted">@{writer.username}</span>
+                {isHouseVoice(writer.username) && (
+                  <span className="ml-2 font-mono text-[11px] text-accent">{HOUSE_VOICE_LABEL}</span>
+                )}
                 {writer.bio ? (
                   <span className="mt-2 line-clamp-3 block text-sm leading-relaxed text-muted">
                     {writer.bio}

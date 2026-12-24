@@ -1,4 +1,5 @@
 import { prisma } from "@cinepixo/db";
+import { NOT_ARCHIVED } from "@/lib/news-archive";
 import {
   POST_CATEGORY_BLURBS,
   POST_CATEGORY_LABELS,
@@ -60,8 +61,9 @@ function pathFor(slug: string, page: number): string {
 const readShelf = unstable_cache(
   async (category: PostCategory, page: number) => {
     const where = { status: "PUBLISHED" as const, category };
-    const [total, posts] = await Promise.all([
+    const [total, live, posts] = await Promise.all([
       prisma.post.count({ where }),
+      prisma.post.count({ where: { ...where, ...NOT_ARCHIVED } }),
       prisma.post.findMany({
         where,
         orderBy: { publishedAt: "desc" },
@@ -80,9 +82,9 @@ const readShelf = unstable_cache(
         },
       }),
     ]);
-    return { total, posts };
+    return { total, live, posts };
   },
-  ["blog-shelf"],
+  ["blog-shelf-live"],
   { revalidate: 60, tags: ["posts"] },
 );
 
@@ -107,6 +109,8 @@ export async function generateMetadata(props: {
     // Self-canonical rather than a canonical back to page 1: page 3 holds posts
     // that exist nowhere else, and pointing it at page 1 would drop them.
     path: pathFor(raw, page),
+    // Same rule as /blog and the sitemap: a shelf of archived news is not offered.
+    noIndex: shelf.live === 0,
     title: page > 1 ? `${label} — page ${page}` : label,
     description: POST_CATEGORY_BLURBS[shelf.category],
     keywords: [label, "film blog", "CinePixo"],

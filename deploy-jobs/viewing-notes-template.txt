@@ -1,5 +1,5 @@
 # 관람 메모 — 직접 본 것만, 한국어로 편하게. 모르는 칸은 비워 두세요.
-# 사용:  npm run db:write-reviews -- --film=<영화 slug> --notes=deploy-jobs/<이 파일 복사본>.txt --dry
+# 사용:  npm run db:write-reviews -- --film=<영화 slug> --notes=deploy-jobs/<이 파일 복사본>.txt --byline=<내 사용자명> --dry
 # 여기 적힌 내용만 리뷰의 "그날"이 됩니다. 적지 않은 것은 리뷰에 나오지 않습니다.
 
 언제, 어디서, 어떤 포맷으로 봤나 (극장/집, IMAX·일반·OTT, 자막/더빙):

@@ -12,7 +12,10 @@
  *
  * So a page is offered when something written here is plausibly *about the
  * person*: our own prose on the page, a published post outside the news
- * archive that names them as a subject, or a review of a film they directed or are a known performer in. Everyone else stays
+ * archive that names them as a subject, or a review of
+ * a film they directed. (Known performers counted until 2026-12-24: some 200
+ * filmographies whose only prose was a link to a review of somebody's film.)
+ * Everyone else stays
  * `noindex, follow` — rendered, linked, walkable, not submitted.
  */
 import type { Prisma } from "@cinepixo/db";
@@ -22,18 +25,13 @@ import { NOT_ARCHIVED } from "@/lib/news-archive";
 export const PRINCIPAL_JOBS = ["Director"];
 
 /**
- * A performer a review is plausibly about. `MovieCast.order` cannot say: it is
- * Wikidata statement order, not billing (Heat lists Pacino 17th). `Person.fame`
- * — credits on widely documented films, stored by `db:person-fame` — is the
- * signal the rest of the site already ranks leads by, so a cast member counts
- * when their career holds at least this many such films.
+ * The sitemap's side of the rule. `reviewIds` are the reviews long enough to be
+ * offered themselves (`lib/review-index.ts`): a one-line note cannot be the
+ * reason another page is indexed, and SQL cannot count words for us.
  */
-export const LEAD_FAME = 8;
-
-const reviewed = { movie: { reviews: { some: { status: "PUBLISHED" } } } } as const;
-
-/** The sitemap's side of the rule. */
-export const INDEXABLE_PERSON = {
+export const indexablePerson = (reviewIds: string[]) => {
+  const reviewed = { movie: { reviews: { some: { id: { in: reviewIds } } } } };
+  return {
   OR: [
     { bio: { not: null } },
     { notes: { not: null } },
@@ -41,9 +39,9 @@ export const INDEXABLE_PERSON = {
     // another page is offered.
     { posts: { some: { post: { status: "PUBLISHED", ...NOT_ARCHIVED } } } },
     { crewRoles: { some: { job: { in: PRINCIPAL_JOBS }, ...reviewed } } },
-    { fame: { gte: LEAD_FAME }, castRoles: { some: reviewed } },
   ],
-} satisfies Prisma.PersonWhereInput;
+  } satisfies Prisma.PersonWhereInput;
+};
 
 /** The page's side of the rule, over rows it has already loaded. */
 export function personIsIndexable(person: {
@@ -51,16 +49,13 @@ export function personIsIndexable(person: {
   notes: string | null;
   /** Published, un-archived posts that list them as a subject. */
   writtenAbout: number;
-  /** `reviewed`: the credit's film has at least one published review. */
-  fame: number;
-  castRoles: { reviewed: boolean }[];
+  /** `reviewed`: the credit's film has at least one indexable review. */
   crewRoles: { job: string; reviewed: boolean }[];
 }): boolean {
   return (
     person.bio != null ||
     person.notes != null ||
     person.writtenAbout > 0 ||
-    person.crewRoles.some((c) => c.reviewed && PRINCIPAL_JOBS.includes(c.job)) ||
-    (person.fame >= LEAD_FAME && person.castRoles.some((c) => c.reviewed))
+    person.crewRoles.some((c) => c.reviewed && PRINCIPAL_JOBS.includes(c.job))
   );
 }

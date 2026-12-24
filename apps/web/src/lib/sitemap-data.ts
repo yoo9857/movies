@@ -20,8 +20,10 @@
 import { prisma } from "@cinepixo/db";
 import { postCategorySlug } from "@cinepixo/shared";
 import { NOT_ARCHIVED } from "@/lib/news-archive";
-import { INDEXABLE_PERSON } from "@/lib/people-index";
+import { bylinePortrait } from "@/lib/house-voices";
+import { indexablePerson } from "@/lib/people-index";
 import { bodyPictureUrls } from "@/lib/post-visuals";
+import { MIN_REVIEW_WORDS, reviewIsIndexable, reviewWordCount } from "@/lib/review-index";
 import { absUrl, backdropUrl, posterUrl } from "@/lib/seo";
 
 export interface SitemapUrl {
@@ -53,12 +55,21 @@ function newest(dates: (Date | null | undefined)[]): Date | undefined {
   return latest;
 }
 
+/** Reviews long enough to be offered — and to make a film or a person offered. */
+async function indexableReviewIds(): Promise<string[]> {
+  const rows = await prisma.review.findMany({
+    where: { status: "PUBLISHED" },
+    select: { id: true, content: true },
+  });
+  return rows.filter(reviewIsIndexable).map((r) => r.id);
+}
+
 /** One section's URLs, plus the newest change inside it (for the index). */
 export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
   switch (section) {
     case "reviews": {
       const reviews = await prisma.review.findMany({
-        where: { status: "PUBLISHED" },
+        where: { id: { in: await indexableReviewIds() } },
         orderBy: { updatedAt: "desc" },
         select: {
           slug: true,
@@ -121,7 +132,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         // marks those `noindex, follow` for the same reason; a film joins this
         // file the moment someone writes about it.
         where: {
-          OR: [{ reviews: { some: { status: "PUBLISHED" } } }, { topics: { some: {} } }],
+          OR: [{ reviews: { some: { id: { in: await indexableReviewIds() } } } }, { topics: { some: {} } }],
         },
         orderBy: { updatedAt: "desc" },
         select: {
@@ -171,7 +182,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       // database with photographs attached. A portrait is not writing. It
       // renders on the page; it does not put the page in the sitemap.
       const people = await prisma.person.findMany({
-        where: INDEXABLE_PERSON,
+        where: indexablePerson(await indexableReviewIds()),
         orderBy: { updatedAt: "desc" },
         select: { slug: true, updatedAt: true, image: true },
       });
@@ -215,9 +226,10 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
     case "critics": {
       const critics = await prisma.critic.findMany({
         orderBy: { updatedAt: "desc" },
-        select: { slug: true, updatedAt: true, avatarUrl: true },
+        select: { slug: true, updatedAt: true, avatarUrl: true, bio: true },
       });
-      return critics.map((c) => ({
+      // Same floor as the page.
+      return critics.filter((c) => reviewWordCount(c.bio ?? "") >= MIN_REVIEW_WORDS).map((c) => ({
         url: absUrl(`/critics/${c.slug}`),
         lastModified: c.updatedAt,
         changeFrequency: "monthly",
@@ -229,7 +241,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       const writers = await prisma.user.findMany({
         where: {
           OR: [
-            { reviews: { some: { status: "PUBLISHED" } } },
+            { reviews: { some: { id: { in: await indexableReviewIds() } } } },
             { posts: { some: { status: "PUBLISHED" } } },
           ],
         },
@@ -263,7 +275,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
           lastModified,
           changeFrequency: "monthly" as const,
           priority: 0.7,
-          images: writer.avatarUrl ? [writer.avatarUrl] : [],
+          images: [bylinePortrait(writer)].filter((u): u is string => Boolean(u)),
         };
       });
     }
@@ -271,7 +283,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       // The handful of listing pages. Their lastmod is derived from the newest
       // row they list, not `new Date()` — claiming freshness on every fetch
       // means nothing.
-      const [review, movie, critic, writer, person, topic, post, shelfRows, genreRows, decadeRows] = await Promise.all([
+      const [review, movie, critic, writer, person, topic, post, shelfRows] = await Promise.all([
         prisma.review.findFirst({
           where: { status: "PUBLISHED" },
           orderBy: { updatedAt: "desc" },
@@ -301,32 +313,9 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         // it joins this file the moment something is filed there.
         prisma.post.groupBy({
           by: ["category"],
-          where: { status: "PUBLISHED" },
+          where: { status: "PUBLISHED", ...NOT_ARCHIVED },
           _max: { updatedAt: true },
         }),
-        // The browse states, aggregated in the database.
-        //
-        // This used to read one column of every film and group them in JS, which
-        // was fine at nine films and is not at six figures — this file is
-        // force-dynamic, so that was a full-table read per request. A genre needs
-        // a floor of films behind it to be worth submitting: a filter page
-        // listing two titles is a thin page with a canonical URL.
-        prisma.$queryRaw<{ genre: string; films: bigint; last: Date | null }[]>`
-          SELECT g AS genre, COUNT(*) AS films, MAX("updatedAt") AS last
-          FROM "Movie", LATERAL unnest("genres") AS g
-          GROUP BY g
-          HAVING COUNT(*) >= 8
-          ORDER BY g
-        `,
-        prisma.$queryRaw<{ decade: number; films: bigint; last: Date | null }[]>`
-          SELECT (date_part('decade', "releaseDate") * 10)::int AS decade,
-                 COUNT(*) AS films, MAX("updatedAt") AS last
-          FROM "Movie"
-          WHERE "releaseDate" IS NOT NULL
-          GROUP BY 1
-          HAVING COUNT(*) >= 8
-          ORDER BY 1 DESC
-        `,
       ]);
       const anything = newest([
         review?.updatedAt,
@@ -339,26 +328,9 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       ]);
       const writersChanged = newest([writer?.updatedAt, review?.updatedAt, post?.updatedAt]);
 
-      // Genre and decade change *which* films are listed, so /movies gives each
-      // its own canonical URL and marks it indexable — and until now nothing
-      // announced them. These are the long-tail entry points ("korean thriller
-      // films", "films from the 1990s"), and a crawler could only reach them by
-      // guessing at query strings.
-      //
-      // Sort order and grid-vs-index canonicalise away on that page, so they are
-      // deliberately absent here: listing them would submit URLs that declare a
-      // different address as their canonical.
-      //
-      // This list *is* the indexable set, and `movieBrowseIsIndexable` in
-      // `lib/browse-index.ts` is the same rule written as a predicate: one
-      // facet, page one. Page two onward and every genre×decade cross-section
-      // are `noindex, follow` — walkable, not offered — because thirty rows of
-      // an imported library is not a destination. Add a state here and you must
-      // widen that predicate in the same commit, or the sitemap will advertise a
-      // page that tells the crawler to forget it. Same for `/people`, whose only
-      // indexable state is the bare listing this file submits below.
-      const browseUrl = (params: Record<string, string>) =>
-        absUrl(`/movies?${new URLSearchParams(params).toString()}`);
+      // Genre and decade states of /movies are deliberately absent: they are
+      // `noindex` (`lib/browse-index.ts`). Offer one there and submit it here in
+      // the same commit.
 
       // The blog's shelves. Each is a real canonical URL with its own heading,
       // blurb and pagination, and — like the genre and decade states above —
@@ -370,21 +342,6 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         priority: 0.7,
       }));
 
-      const browseStates: SitemapUrl[] = [
-        ...genreRows.map((g) => ({
-          url: browseUrl({ genre: g.genre }),
-          lastModified: g.last ?? undefined,
-          changeFrequency: "weekly" as const,
-          priority: 0.6,
-        })),
-        ...decadeRows.map((d) => ({
-          url: browseUrl({ decade: String(d.decade) }),
-          lastModified: d.last ?? undefined,
-          changeFrequency: "weekly" as const,
-          priority: 0.5,
-        })),
-      ];
-
       return [
         // `https://host/` here against `https://host` in the rendered canonical:
         // the same resource by RFC 3986 (an empty path is "/"), and both are
@@ -395,7 +352,10 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         // The blog front. Level with /reviews: it is the other half of what this
         // site publishes, and the one a reader arriving from a search for a name
         // rather than a film lands on.
-        { url: absUrl("/blog"), lastModified: post?.updatedAt, changeFrequency: "daily", priority: 0.9 },
+        // Only while it lists something un-archived; the page applies the same rule.
+        ...(shelfRows.length > 0
+          ? [{ url: absUrl("/blog"), lastModified: post?.updatedAt, changeFrequency: "daily" as const, priority: 0.9 }]
+          : []),
         // The blog's own feed. Listed because it is a distinct, subscribable
         // resource — the site feed interleaves reviews and topic essays, which
         // is not what someone following Off Camera asked for.
@@ -414,14 +374,13 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         { url: absUrl("/craft-partnerships"), lastModified: movie?.updatedAt, changeFrequency: "weekly", priority: 0.7 },
         { url: absUrl("/together"), lastModified: new Date("2026-11-30T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
         { url: absUrl("/about"), lastModified: critic?.updatedAt, changeFrequency: "monthly", priority: 0.6 },
-        { url: absUrl("/editorial"), lastModified: new Date("2026-08-22T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
+        { url: absUrl("/editorial"), lastModified: new Date("2026-12-24T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
         // The pages an ad network, a rights holder or a regulator looks for
         // first. Rarely changed, always present.
         { url: absUrl("/contact"), lastModified: anything, changeFrequency: "monthly", priority: 0.4 },
         { url: absUrl("/privacy"), lastModified: anything, changeFrequency: "monthly", priority: 0.3 },
         { url: absUrl("/terms"), lastModified: anything, changeFrequency: "monthly", priority: 0.3 },
         ...shelves,
-        ...browseStates,
       ];
     }
   }

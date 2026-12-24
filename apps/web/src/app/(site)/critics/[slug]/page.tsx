@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
+import { MIN_REVIEW_WORDS, reviewWordCount } from "@/lib/review-index";
 import {
   breadcrumbNode,
   criticEntityId,
@@ -60,6 +61,8 @@ export async function generateMetadata(props: {
     images: critic.avatarUrl ? [{ url: critic.avatarUrl, alt: critic.name }] : [],
     keywords: [critic.name, `${critic.name} film critic`, "film criticism"],
     markdownPath: `/critics/${critic.slug}.md`,
+    // A sentence or two about a famous writer restates an encyclopaedia.
+    noIndex: reviewWordCount(critic.bio ?? "") < MIN_REVIEW_WORDS,
   });
 }
 

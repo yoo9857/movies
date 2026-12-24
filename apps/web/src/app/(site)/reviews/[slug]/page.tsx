@@ -11,6 +11,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { AdSlot } from "@/components/ads/AdSlot";
+import { bylineName, bylinePortrait, HOUSE_VOICE_LABEL, HOUSE_VOICE_NOTE, isHouseVoice } from "@/lib/house-voices";
+import { reviewIsIndexable } from "@/lib/review-index";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { Avatar } from "@/components/Avatar";
@@ -78,7 +80,7 @@ export async function generateMetadata(props: {
   if (!review) notFound();
 
   const movie = review.movie;
-  const author = review.author.displayName ?? review.author.username;
+  const author = bylineName(review.author);
   const year = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : null;
 
   // The verdict is the sharpest sentence in the piece, so it is the one that
@@ -107,6 +109,7 @@ export async function generateMetadata(props: {
     tags: [movie.title, ...movie.genres, ...movie.keywords.slice(0, 6)],
     keywords: [movie.title, `${movie.title} review`, ...movie.genres],
     markdownPath: `/reviews/${review.slug}.md`,
+    noIndex: !reviewIsIndexable(review),
   });
 }
 
@@ -287,6 +290,11 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
               >
                 {authorName}
               </Link>
+              {isHouseVoice(review.author.username) && (
+                <Link href="/editorial#automation" className="ml-1.5 text-accent hover:opacity-80">
+                  · {HOUSE_VOICE_LABEL}
+                </Link>
+              )}
             </span>
             {date && (
               <time dateTime={date.toISOString()}>
@@ -371,7 +379,7 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
           {/* Author card */}
           <section className="rounded-xl border border-line bg-surface p-5">
             <div className="flex items-start gap-4">
-              <Avatar src={review.author.avatarUrl} name={authorName} size={44} />
+              <Avatar src={bylinePortrait(review.author)} name={authorName} size={44} />
               <div className="min-w-0">
                 <Link
                   href={`/writers/${review.author.username}`}
@@ -383,6 +391,9 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
                 <p className="mt-1 text-sm leading-relaxed text-muted">
                   {review.author.bio ?? "A member of the CinePixo fandom."}
                 </p>
+                {isHouseVoice(review.author.username) && (
+                  <p className="mt-2 text-sm leading-relaxed text-foreground/90">{HOUSE_VOICE_NOTE}</p>
+                )}
                 <Link
                   href={`/writers/${review.author.username}`}
                   className="mt-2 inline-block text-xs text-accent hover:opacity-80"
@@ -452,7 +463,7 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
                         </span>
                         <span className="text-muted">
                           {" "}
-                          · {r.author.displayName ?? r.author.username}
+                          · {bylineName(r.author)}
                         </span>
                       </span>
                       <span className="shrink-0 font-mono text-xs text-accent">
@@ -483,7 +494,7 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
             {/* Under the contents, never inside the article column: the reader
                 reaches the argument before they reach anything sold. Renders
                 nothing until a publisher id and a slot id both exist. */}
-            <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RAIL ?? ""} height={600} />
+            {reviewIsIndexable(review) && <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_RAIL ?? ""} height={600} />}
           </div>
         </aside>
       )}

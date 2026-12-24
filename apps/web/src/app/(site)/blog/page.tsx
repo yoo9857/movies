@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
+import { NOT_ARCHIVED } from "@/lib/news-archive";
 import { PostRow } from "@/components/blog/PostRow";
 import { ReelDivider, SectionHead } from "@/components/ReelDivider";
 import {
@@ -84,7 +85,11 @@ const frontPosts = unstable_cache(
 );
 
 export async function generateMetadata(): Promise<Metadata> {
+  // A front page made only of archived news is a list of pages we ask search
+  // engines to skip, so it asks the same for itself until a post is released.
+  const live = (await prisma.post.count({ where: { status: "PUBLISHED", ...NOT_ARCHIVED } })) > 0;
   return pageMetadata({
+    noIndex: !live,
     path: "/blog",
     title: "Off Camera — the CinePixo blog",
     description:

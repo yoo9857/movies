@@ -16,7 +16,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const DESCRIPTION =
-  "How this community rates: the distribution of every published rating, averages by genre, and twelve months of publishing activity.";
+  "How CinePixo rates: the distribution of every published rating, averages by genre, and twelve months of publishing activity.";
 
 export const metadata: Metadata = pageMetadata({
   path: "/stats",

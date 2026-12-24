@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { monogram } from "@/lib/monogram";
+import { bylinePortrait, HOUSE_VOICES } from "@/lib/house-voices";
 import {
   breadcrumbNode,
   criticEntityId,
@@ -29,7 +30,7 @@ export const metadata: Metadata = pageMetadata({
 const TRAIL: Crumb[] = [{ name: "Critics" }];
 
 /** The desk's own bylines — User rows, not Critic rows, because they publish. */
-const HOUSE = ["vera_lindqvist", "marcus_reid", "amara_osei", "dorothy_kwan"];
+const HOUSE = [...HOUSE_VOICES];
 
 export default async function CriticsPage() {
   const [critics, house] = await Promise.all([
@@ -87,6 +88,10 @@ export default async function CriticsPage() {
           <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">
             The house desk
           </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+            Pen names, not people: each is a fixed critical approach, and the reviews are written
+            with AI.
+          </p>
           <div className="mt-4 grid gap-x-8 gap-y-6 sm:grid-cols-2">
             {house.map((u) => (
               <Link
@@ -95,9 +100,9 @@ export default async function CriticsPage() {
                 className="group flex items-start gap-4"
               >
                 <span className="relative block size-14 shrink-0 overflow-hidden rounded-full border border-line bg-surface-raised">
-                  {u.avatarUrl ? (
+                  {bylinePortrait(u) ? (
                     <Image
-                      src={u.avatarUrl}
+                      src={bylinePortrait(u)!}
                       alt={u.displayName ?? u.username}
                       fill
                       sizes="56px"

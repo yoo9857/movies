@@ -8,6 +8,7 @@
 //
 // Same shape as /feed.xml deliberately, minus the rating (a post has no score)
 // and with the shelf as the leading category, so a reader can filter by it.
+import { bylineName } from "@/lib/house-voices";
 import { prisma } from "@cinepixo/db";
 import { POST_CATEGORY_LABELS, POST_FORMAT_LABELS } from "@cinepixo/shared";
 import { exportMarkdownBody, postTrustMarkdown } from "@/lib/markdown-export";
@@ -78,7 +79,7 @@ export async function GET() {
   const items = posts
     .map((p) => {
       const url = absUrl(`/blog/${p.slug}`);
-      const author = p.author.displayName ?? p.author.username;
+      const author = bylineName(p.author);
       const summary = clamp(p.dek ?? plainText(p.content), 400) ?? p.title;
       const hero = hosted(p.image);
 

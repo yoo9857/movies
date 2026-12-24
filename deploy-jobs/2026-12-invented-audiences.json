@@ -1,0 +1,51 @@
+[
+  {
+    "slug": "a-jukebox-of-sin-grace-and-very-good-coffee",
+    "edits": [
+      {
+        "find": "I first saw Pulp Fiction in a theater where the audience had that alert, tilted-forward feeling, the sense that everyone had realized, at roughly the same time, that the movie was not going to behave. It begins",
+        "replace": "Pulp Fiction lets you know early that it is not going to behave. It begins"
+      }
+    ]
+  },
+  {
+    "slug": "a-bat-signal-with-teeth-marks",
+    "edits": [
+      {
+        "find": "keeps tightening the bolts until you can hear the audience stop rustling.",
+        "replace": "keeps tightening the bolts."
+      }
+    ]
+  },
+  {
+    "slug": "soap-insomnia-and-the-best-bad-idea-of-1999",
+    "edits": [
+      {
+        "find": " I laughed, I flinched, I argued with it in the parking lot. Try getting that out of a respectable movie.",
+        "replace": " It is funny, it makes you flinch, and it wants the argument. Try getting that out of a respectable movie."
+      }
+    ]
+  },
+  {
+    "slug": "nobody-warns-you-that-it-is-about-your-parents",
+    "edits": [
+      {
+        "find": "and the audience I saw it with in a full house made a noise I have heard maybe a dozen times in a cinema. Not a laugh. A cheer that starts before the action finishes, because everyone has understood what it will cost him.",
+        "replace": "and the film has built it so carefully that the cheer is ready before the action finishes, because by then we understand what it will cost him."
+      }
+    ]
+  },
+  {
+    "slug": "spider-man-brand-new-day-nobody-remembers-peter",
+    "edits": [
+      {
+        "find": "rather than pyrotechnics; the crowd around me went quiet in the right ways.",
+        "replace": "rather than pyrotechnics."
+      },
+      {
+        "find": "The full house I sat with reacted to that harder than to any punch thrown at a Hulk.",
+        "replace": "It lands harder than any punch thrown at a Hulk."
+      }
+    ]
+  }
+]

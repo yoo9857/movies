@@ -16,11 +16,12 @@ import {
   pageMetadata,
   webPageNode,
 } from "@/lib/seo";
+import { HOUSE_VOICE_LABEL } from "@/lib/house-voices";
 import { CONTACT_EMAIL, SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-const UPDATED = "2026-08-22";
+const UPDATED = "2026-12-24";
 const DESCRIPTION =
   "How CinePixo reports, reviews, compares and corrects its film coverage, including first-hand evidence, sources, automation and commercial disclosures.";
 
@@ -38,9 +39,17 @@ export const metadata: Metadata = pageMetadata({
 
 const TRAIL: Crumb[] = [{ name: "Editorial Standards" }];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  id,
+  title,
+  children,
+}: {
+  id?: string;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="mt-10">
+    <section id={id} className="mt-10 scroll-mt-24">
       <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
       <div className="mt-3 space-y-4 leading-relaxed text-foreground/90">{children}</div>
     </section>
@@ -93,7 +102,9 @@ export default function EditorialPage() {
         <p>
           Every public byline links to a <Link href="/writers" className="text-accent hover:opacity-80">writer profile</Link>{" "}
           with that writer&rsquo;s biography and published work. The named writer is accountable for
-          the words even when research or production tools helped prepare them.
+          the words even when research or production tools helped prepare them. Four of our bylines
+          are not people; they are labelled &ldquo;{HOUSE_VOICE_LABEL}&rdquo; on
+          every piece they sign and on their profiles, and CinePixo is accountable for what they publish.
         </p>
       </Section>
 
@@ -161,13 +172,25 @@ export default function EditorialPage() {
         </p>
       </Section>
 
-      <Section title="Automation and human responsibility">
+      <Section id="automation" title="How we use AI">
         <p>
-          Tools may help gather source material, organise notes, check links, prepare images or
-          produce an unpublished draft. They cannot provide lived experience, approve their own
-          claims or publish themselves. Before publication, a person checks the article against
-          its sources, reviews its images and captions, confirms its format label and accepts the
-          byline.
+          We use AI, and it writes prose here. Vera Lindqvist, Marcus Reid, Amara Osei and Dorothy
+          Kwan are house voices: pen names, each with a fixed critical approach, whose reviews are
+          written with a language model. They are not people, and their star ratings are the output of that process rather than a
+          viewer&rsquo;s memory of an evening.
+        </p>
+        <p>
+          Not everything written this way was read by a person first. Some house reviews went live
+          after automated checks for spoilers, invented scenes and unsupported numbers, and the
+          Off Camera news items published between August and September 2026 were produced from
+          other outlets&rsquo; reporting by the same kind of process. We keep those news items out
+          of search results until a person has checked each one against its sources.
+        </p>
+        <p>
+          Reviews signed by members are their own. A member may have had their own viewing notes
+          turned into English prose with AI; the viewing, the opinion and the rating are theirs,
+          and they approve the text before it carries their name. If a house voice has a fact wrong, tell us and
+          we will correct it in public.
         </p>
         <p>
           A generated summary with no original reporting, useful organisation or CinePixo

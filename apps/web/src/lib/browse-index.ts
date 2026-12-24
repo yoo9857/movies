@@ -33,22 +33,19 @@
  */
 
 /**
- * A film-library browse state is indexable when it is one facet deep, page one:
- * `/movies`, `/movies?genre=Drama`, `/movies?decade=1990`. Thirty-two URLs, each
- * a phrase people actually search ("westerns", "films from the 1990s").
- *
- * Page two onward is out because the films on it are reachable and not worth
- * arriving at. A genre *and* a decade is out because it is a cross-section:
- * real enough to browse, too narrow and too numerous — 234 of them — to be
- * worth that many more addresses.
+ * Only `/movies` itself. One facet deep (`?genre=Drama`, `?decade=1990`) was
+ * offered until 2026-12-24 as thirty-odd search entry points, but each is thirty
+ * rows of an import with a heading, and together with the performers' pages they
+ * outnumbered the criticism several times over while AdSense was refusing the
+ * site for low-value content. A facet can come back when it carries an
+ * introduction somebody wrote.
  */
 export function movieBrowseIsIndexable(
   genre: string,
   decade: number | null,
   page: number,
 ): boolean {
-  if (page > 1) return false;
-  return !(genre && decade != null);
+  return page <= 1 && !genre && decade == null;
 }
 
 /**

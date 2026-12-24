@@ -35,8 +35,9 @@ export function SiteFooter() {
             Cine<span className="text-accent">Pixo</span> — a home for film-critic fandom.
           </span>
           <span>
-            Built, filled and argued over by this community — the library, the artwork we
-            license and host, the taxonomy and every signed review grow here, together.
+            Reviews by members and by labelled{" "}
+            <Link href="/editorial#automation" className="hover:text-foreground">AI house voices</Link>;
+            film facts from Wikidata.
           </span>
         </p>
       </div>

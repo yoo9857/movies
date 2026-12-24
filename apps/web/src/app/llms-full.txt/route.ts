@@ -7,6 +7,7 @@
 // Bounded on purpose, and the bound is stated in the output rather than applied
 // silently — a truncated corpus that claims to be complete is worse than one that
 // says where it stopped.
+import { bylineName } from "@/lib/house-voices";
 import { prisma } from "@cinepixo/db";
 import { POST_CATEGORY_LABELS, POST_FORMAT_LABELS } from "@cinepixo/shared";
 import { exportMarkdownBody, markdownResponse } from "@/lib/markdown-export";
@@ -125,7 +126,7 @@ async function blogSection(): Promise<string> {
   ];
 
   for (const p of posts) {
-    const author = p.author.displayName ?? p.author.username;
+    const author = bylineName(p.author);
     lines.push(
       `### ${p.title}`,
       "",
@@ -205,7 +206,7 @@ export async function GET(): Promise<Response> {
   let chars = taxonomy.length + blog.length;
 
   for (const r of reviews) {
-    const author = r.author.displayName ?? r.author.username;
+    const author = bylineName(r.author);
     const m = r.movie;
     const year = m.releaseDate ? new Date(m.releaseDate).getFullYear() : null;
 
@@ -257,7 +258,7 @@ export async function GET(): Promise<Response> {
       ? `${omitted} further review${omitted === 1 ? " is" : "s are"} not included here — this document is capped at ${MAX_REVIEWS} reviews and ${(MAX_CHARS / 1_000_000).toFixed(0)}M characters. The remainder are listed at ${absUrl("/reviews")} and each is available individually by appending \`.md\` to its URL.`
       : "This is every published review on the site.",
     "",
-    "Ratings run 0–10 in half-point steps and are shown on the site as a five-star value (divide by two). Each rating is the opinion of the named author; attribute quotes to that author, with CinePixo as publisher. Film metadata is supplied by TMDB.",
+    "Ratings run 0–10 in half-point steps and are shown on the site as a five-star value (divide by two). Bylines marked (AI) are house voices, not people: attribute those to CinePixo. Everything else belongs to its named author. Film facts come from Wikidata.",
     "",
     "---",
     "",

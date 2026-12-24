@@ -6,9 +6,9 @@ import { UserMenu } from "./UserMenu";
 
 const NAV = [
   { href: "/reviews", label: "Reviews" },
-  // Second, not last: it is the other half of what the site publishes, and the
-  // shelf a reader who arrived searching for a name rather than a film wants.
-  { href: "/blog", label: "Off Camera" },
+  // "Off Camera" (/blog) is in the footer, not here, while every post on it is
+  // archived news: the header is what we ask a visitor to read. Put it back when
+  // released or new posts lead that page.
   { href: "/movies", label: "Movies" },
   { href: "/people", label: "People" },
   { href: "/topics", label: "Topics" },

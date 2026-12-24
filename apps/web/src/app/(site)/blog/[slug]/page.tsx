@@ -11,6 +11,7 @@ import {
   sourceHost,
 } from "@cinepixo/shared";
 import type { Metadata } from "next";
+import { bylineName, bylinePortrait, HOUSE_VOICE_LABEL, HOUSE_VOICE_NOTE, isHouseVoice } from "@/lib/house-voices";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
@@ -262,7 +263,7 @@ export async function generateMetadata(props: {
   // anything, so an unpublished headline never reaches a crawler's <title>.
   if (post.status !== "PUBLISHED" && !(await isAdmin())) notFound();
 
-  const author = post.author.displayName ?? post.author.username;
+  const author = bylineName(post.author);
   const draft = post.status !== "PUBLISHED";
   const hero = hosted(post.image);
 
@@ -468,6 +469,11 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
                 >
                   {author}
                 </Link>
+                {isHouseVoice(post.author.username) && (
+                  <Link href="/editorial#automation" className="ml-1.5 text-accent hover:opacity-80">
+                    · {HOUSE_VOICE_LABEL}
+                  </Link>
+                )}
               </span>
               {date && (
                 <time dateTime={date.toISOString()}>
@@ -701,7 +707,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
 
             <section className="rounded-xl border border-line bg-surface p-5">
               <div className="flex items-start gap-4">
-                <Avatar src={post.author.avatarUrl} name={author} size={44} />
+                <Avatar src={bylinePortrait(post.author)} name={author} size={44} />
                 <div className="min-w-0">
                   <Link
                     href={`/writers/${post.author.username}`}
@@ -712,6 +718,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
                   </Link>
                   <p className="mt-1 text-sm leading-relaxed text-muted">
                     {post.author.bio ?? "Writing for CinePixo."}
+                    {isHouseVoice(post.author.username) && ` ${HOUSE_VOICE_NOTE}`}
                   </p>
                   <Link
                     href={`/writers/${post.author.username}`}

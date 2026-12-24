@@ -1,3 +1,4 @@
+import { bylineName } from "@/lib/house-voices";
 import {
   POST_CATEGORY_LABELS,
   POST_FORMAT_LABELS,
@@ -32,7 +33,7 @@ export interface PostRowData {
  * moment, and a reader deciding whether to click deserves to know which one.
  */
 export function PostRow({ post }: { post: PostRowData }) {
-  const author = post.author.displayName ?? post.author.username;
+  const author = bylineName(post.author);
   const date = post.publishedAt ? new Date(post.publishedAt) : null;
 
   return (
