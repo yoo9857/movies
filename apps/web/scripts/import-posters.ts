@@ -2,6 +2,7 @@
 //
 //   npm run posters -w web -- --limit=200
 //   npm run posters -w web -- --offset=200 --limit=200
+//   npm run posters -w web -- --since=2026-01-01 --limit=500
 //   npm run posters -w web -- --film=spider-man-brand-new-day-2026
 //   npm run posters -w web -- --sources=../../deploy-jobs/movie-artwork-sources.json
 //
@@ -45,6 +46,13 @@ if (LIMIT > MAX_LIMIT) {
   throw new Error(`--limit cannot exceed ${MAX_LIMIT}; run smaller batches with --offset`);
 }
 const OFFSET = arg("offset", 0);
+/**
+ * Only films released on or after this day. The queue is ordered by how many
+ * Wikipedias wrote about a film, so a new release with three articles waits
+ * behind tens of thousands of older ones and is never reached by a small run.
+ */
+const SINCE = strArg("since");
+if (SINCE && !/^\d{4}-\d{2}-\d{2}$/.test(SINCE)) throw new Error("--since wants YYYY-MM-DD");
 /** Leave the host room while Wikimedia and storage requests are in flight. */
 const PACE = arg("pace", 1500);
 const FILM = strArg("film");
@@ -252,12 +260,13 @@ async function main() {
   }
   console.log(`Wikipedia → posters: up to ${FILM ?? LIMIT}${DRY ? " (dry run)" : ""}`);
 
+  const released = SINCE ? { releaseDate: { gte: new Date(SINCE) } } : {};
   const films = await prisma.movie.findMany({
     where: FILM
       ? { slug: FILM }
       : FOREIGN
-        ? { image: null, wikipediaUrl: null, wikidataId: { not: null } }
-        : { image: null, wikipediaUrl: { not: null } },
+        ? { image: null, wikipediaUrl: null, wikidataId: { not: null }, ...released }
+        : { image: null, wikipediaUrl: { not: null }, ...released },
     orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
     skip: FILM ? 0 : OFFSET,
     take: FILM ? 1 : LIMIT,

@@ -1,6 +1,7 @@
 // The rest of a film page: synopsis, language, companies, rating, trailer, series.
 //
 //   npm run db:import-wikidata-details -- --limit=2000              # synopsis + facts
+//   npm run db:import-wikidata-details -- --since=2026-01-01        # new releases only
 //   npm run db:import-wikidata-details -- --facts-only --limit=50000  # facts only, fast
 //
 // The bulk import filled identity and the credit pass filled the cast. What was
@@ -39,6 +40,13 @@ function arg(name: string, fallback: number): number {
 }
 
 const LIMIT = arg("limit", 1000);
+/**
+ * Only films released on or after this day. The queue is ordered by how many
+ * Wikipedias wrote about a film, so a new release with three articles waits
+ * behind tens of thousands of older ones and is never reached by a small run.
+ */
+const SINCE = process.argv.find((a) => a.startsWith("--since="))?.slice("--since=".length) ?? null;
+if (SINCE && !/^\d{4}-\d{2}-\d{2}$/.test(SINCE)) throw new Error("--since wants YYYY-MM-DD");
 const BATCH = Math.min(arg("batch", 60), 150);
 /** Milliseconds between Wikipedia summaries. Their API is generous; be polite. */
 const PACE = arg("pace", 250);
@@ -188,6 +196,7 @@ async function main() {
         FROM "Movie"
         WHERE "wikidataId" IS NOT NULL
           AND "originalLanguage" IS NULL
+          AND (${SINCE}::date IS NULL OR "releaseDate" >= ${SINCE}::date)
         ORDER BY "wikidataSitelinks" DESC NULLS LAST, "releaseDate" DESC NULLS LAST
         LIMIT ${LIMIT}
       `
@@ -198,6 +207,7 @@ async function main() {
         FROM "Movie"
         WHERE "wikidataId" IS NOT NULL
           AND overview IS NULL
+          AND (${SINCE}::date IS NULL OR "releaseDate" >= ${SINCE}::date)
         ORDER BY "wikidataSitelinks" DESC NULLS LAST, "releaseDate" DESC NULLS LAST
         LIMIT ${LIMIT}
       `;
