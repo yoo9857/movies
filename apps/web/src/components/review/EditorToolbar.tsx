@@ -18,13 +18,13 @@ export interface ToolAction {
 export function EditorToolbar({ groups }: { groups: ToolAction[][] }) {
   return (
     <div
-      className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-background p-1"
+      className="cx-toolbar flex items-center gap-1 rounded-lg border border-line bg-background p-1 sm:flex-wrap sm:gap-0.5"
       role="toolbar"
       aria-label="Formatting"
     >
       {groups.map((group, gi) => (
-        <div key={gi} className="flex items-center gap-1">
-          {gi > 0 && <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />}
+        <div key={gi} className="flex shrink-0 items-center gap-1 sm:gap-0.5">
+          {gi > 0 && <span className="mx-0.5 h-5 w-px bg-line" aria-hidden="true" />}
           {group.map((t) => (
             <button
               key={t.id}
@@ -38,7 +38,7 @@ export function EditorToolbar({ groups }: { groups: ToolAction[][] }) {
               // focus change on mousedown would lose the selection.
               onMouseDown={(e) => e.preventDefault()}
               aria-pressed={t.active ?? undefined}
-              className={`grid h-8 min-w-8 place-items-center rounded px-1.5 transition-colors hover:bg-surface hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-muted ${
+              className={`grid h-10 min-w-10 shrink-0 place-items-center sm:h-8 sm:min-w-7 rounded px-1.5 sm:px-1 transition-colors hover:bg-surface hover:text-foreground disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-muted ${
                 t.active ? "bg-accent/15 text-accent" : "text-muted"
               }`}
             >

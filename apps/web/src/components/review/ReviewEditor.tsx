@@ -1,6 +1,7 @@
 "use client";
 
 import { countWords, readingMinutes } from "@cinepixo/shared";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,11 +12,33 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { RichEditor, type UploadedImage } from "./editor/RichEditor";
-import { EditorToolbar, Glyphs, type ToolAction } from "./EditorToolbar";
-import { MoviePicker, type PickerMovie } from "./MoviePicker";
-import { ReviewBody, type ReviewMedia } from "./ReviewBody";
+import { MIN_REVIEW_WORDS, reviewWordCount } from "@/lib/review-index";
+import type { UploadedImage } from "./editor/RichEditor";
+import { FilmThumb, MoviePicker, type PickerMovie } from "./MoviePicker";
+import type { ReviewMedia } from "./ReviewBody";
 import { StarPicker } from "./StarPicker";
+
+// The writing surfaces arrive after the page. Tiptap and the markdown renderer
+// are most of this screen's JavaScript, and neither is needed to pick a film or
+// give a score; on a phone that is the difference between a form that answers
+// and one that is still parsing.
+const Loading = () => (
+  <div
+    className="min-h-[calc(50dvh+3.5rem)] animate-pulse rounded-lg border border-line bg-background sm:min-h-[33.5rem]"
+    aria-hidden="true"
+  />
+);
+const RichEditor = dynamic(() => import("./editor/RichEditor").then((m) => m.RichEditor), {
+  ssr: false,
+  loading: Loading,
+});
+const MarkdownEditor = dynamic(() => import("./MarkdownEditor").then((m) => m.MarkdownEditor), {
+  ssr: false,
+  loading: Loading,
+});
+const ReviewBody = dynamic(() => import("./ReviewBody").then((m) => m.ReviewBody), {
+  loading: Loading,
+});
 
 export interface ReviewDraft {
   slug: string;
@@ -50,23 +73,23 @@ function slugify(s: string): string {
     .slice(0, 120);
 }
 
-const input =
-  "mt-1 w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none focus:border-accent";
-const label = "block text-sm";
-const legend = "font-mono text-[10px] uppercase tracking-[0.14em] text-muted";
+/** What autosave files a draft under until its author has chosen a slug. */
+const PLACEHOLDER_SLUG = /^draft-.{1,8}-[a-z0-9]+$/;
 
-/**
- * Shortcut hints are rendered on the server too, so they cannot depend on
- * `navigator` — a Mac reading "⌘" after the server wrote "Ctrl" is a hydration
- * mismatch. Naming both keys is honest on either platform.
- */
-const MOD = "⌘/Ctrl";
+// 16px on phones: iOS zooms the page into any smaller field and leaves it there.
+const input =
+  "mt-1 w-full rounded-lg border border-line bg-background px-3 py-2.5 text-base outline-none focus:border-accent sm:text-sm";
+const panel = "rounded-xl border border-line bg-surface p-4 sm:p-5";
 
 /* ───────────────────────── the stored local draft ───────────────────────── */
 
 interface StoredDraft {
   at: string;
   draft: ReviewDraft;
+  /** Absent on drafts stored before the score could be left open. */
+  rated?: boolean;
+  /** The server row this text belongs to, so restoring it does not make a second one. */
+  id?: string | null;
 }
 
 function parseStored(raw: string | null): StoredDraft | null {
@@ -95,6 +118,21 @@ const NO_SUBSCRIBE = () => () => {};
 /* ─────────────────────────────── the editor ─────────────────────────────── */
 
 type SlugState = "unknown" | "checking" | "free" | "taken" | "invalid";
+type Tab = "write" | "preview" | "markdown" | "split";
+type Field = "film" | "score" | "title" | "body" | "slug";
+
+const TABS: { id: Tab; label: string; hint: string }[] = [
+  { id: "write", label: "Write", hint: "Formatting stays formatting" },
+  { id: "preview", label: "Preview", hint: "The page as a reader will see it" },
+  { id: "markdown", label: "Markdown", hint: "The same review as source" },
+  { id: "split", label: "Split", hint: "Source and result side by side" },
+];
+
+const SPOILERS: { id: ReviewDraft["spoilers"]; label: string }[] = [
+  { id: "NONE", label: "None" },
+  { id: "MILD", label: "Minor" },
+  { id: "FULL", label: "Full" },
+];
 
 export function ReviewEditor({
   movies,
@@ -129,6 +167,11 @@ export function ReviewEditor({
 }) {
   const router = useRouter();
   const [v, setV] = useState<ReviewDraft>(initial ?? EMPTY);
+  // A score nobody chose is not a score. The column has a default (7), so a
+  // draft still sitting on it is asked again rather than published as "very good".
+  const [rated, setRated] = useState(
+    Boolean(reviewId && initial && !(initial.status === "DRAFT" && initial.rating === EMPTY.rating)),
+  );
   /**
    * Every film this editor has seen — the seed list, plus anything picked out of
    * a search result. The preview reads the chosen film's trailer and stills from
@@ -139,22 +182,24 @@ export function ReviewEditor({
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [slugTouched, setSlugTouched] = useState(Boolean(initial?.slug));
-  // "write" is the visual editor — formatting stays formatting, no markdown
-  // syntax on screen. "markdown" is the same document as source, for anyone
-  // who wants the plumbing; "split" pairs that source with a live preview.
-  const [tab, setTab] = useState<"write" | "markdown" | "split" | "preview">("write");
+  const [slugTouched, setSlugTouched] = useState(
+    Boolean(initial?.slug) && !PLACEHOLDER_SLUG.test(initial!.slug),
+  );
+  const [tab, setTab] = useState<Tab>("write");
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const flushBody = useRef<(() => string | null) | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [serverState, setServerState] = useState<"idle" | "saving" | "saved" | "local">("idle");
   const [restoreHandled, setRestoreHandled] = useState(false);
   const [remoteSlug, setRemoteSlug] = useState<{ slug: string; state: SlugState } | null>(null);
-  const area = useRef<HTMLTextAreaElement>(null);
   // Two copies of one fact, on purpose. The ref is read synchronously by the
   // effects and by the beforeunload handler, where a stale render closure would
   // be wrong; the state exists so the "unsaved" badge actually re-renders, which
   // a ref alone cannot make happen.
   const dirty = useRef(false);
   const [isDirty, setIsDirty] = useState(false);
+  /** Counts edits, so a save that finishes late knows whether it is still current. */
+  const version = useRef(0);
   // Set once the server has a draft row for this piece, so later autosaves
   // update it instead of creating a pile of drafts.
   const draftId = useRef<string | null>(reviewId ?? null);
@@ -206,149 +251,58 @@ export function ReviewEditor({
             : // debounce window, or a reply for a slug we have since moved past
               "checking";
 
-  function markDirty() {
+  const markDirty = useCallback(() => {
+    version.current += 1;
     dirty.current = true;
     setIsDirty(true);
-  }
+    setError(null); // they are acting on it; an answered complaint should not stay
+  }, []);
 
   function set<K extends keyof ReviewDraft>(k: K, value: ReviewDraft[K]) {
     markDirty();
     setV((prev) => ({ ...prev, [k]: value }));
   }
 
-  /* ── Undo-safe text editing ──
-   *
-   * Every insertion goes through `execCommand`, not through React state.
-   *
-   * Writing the whole textarea value back through `setState` — which is what the
-   * toolbar and the list handler used to do — replaces the DOM value wholesale
-   * and wipes the browser's native undo history. The effect is that Cmd+Z after
-   * bolding a word does nothing, or jumps somewhere unrelated. In an editor
-   * meant for pieces thousands of words long, that is data loss.
-   *
-   * `execCommand` is deprecated and still the only API that inserts into a
-   * textarea through the browser's own editing pipeline, so undo, redo and the
-   * input event all behave. It dispatches `input`, so React's onChange keeps
-   * state in sync for free. The state fallback below runs only where it is
-   * unavailable — the edit still lands, only undo suffers.
+  // Stable, because both writing surfaces memoise on it. Marking dirty is the
+  // surface's job (`onTouched`) or happens here for the markdown source.
+  const setContent = useCallback((content: string) => {
+    setV((prev) => (prev.content === content ? prev : { ...prev, content }));
+  }, []);
+  const editSource = useCallback(
+    (content: string) => {
+      markDirty();
+      setContent(content);
+    },
+    [markDirty, setContent],
+  );
+
+  /**
+   * The draft as of this instant. The visual editor batches typing, so `v` can
+   * be a third of a second behind what is on screen; anything that saves asks here.
    */
-  const applyEdit = useCallback(
-    (start: number, end: number, text: string, select?: { start: number; end: number }) => {
-      const el = area.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(start, end);
+  function current(): ReviewDraft {
+    const content = tab === "write" ? (flushBody.current?.() ?? null) : null;
+    return content === null || content === v.content ? v : { ...v, content };
+  }
 
-      let ok = false;
-      try {
-        ok = text
-          ? document.execCommand("insertText", false, text)
-          : document.execCommand("delete");
-      } catch {
-        ok = false;
-      }
+  function openTab(next: Tab) {
+    flushBody.current?.();
+    setTab(next);
+  }
 
-      if (!ok) {
-        const next = el.value.slice(0, start) + text + el.value.slice(end);
-        dirty.current = true;
-        setIsDirty(true);
-        setV((prev) => ({ ...prev, content: next }));
-      }
+  /** A slug nobody has touched follows the title, or the film when the title has no Latin letters. */
+  function autoSlug(title: string, film: PickerMovie | undefined): string {
+    return slugify(title) || (film && title.trim() ? slugify(`${film.title} review`) : "");
+  }
 
-      const caret = select ?? { start: start + text.length, end: start + text.length };
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(caret.start, caret.end);
-      });
-    },
-    [],
-  );
+  const autoSlugBase = useRef(slugify(initial?.title ?? ""));
+  function follow(title: string, film: PickerMovie | undefined) {
+    const slug = autoSlug(title, film);
+    autoSlugBase.current = slug;
+    setV((prev) => ({ ...prev, slug }));
+  }
 
-  /** Wrap the selection (or a placeholder) in a pair of markers. */
-  const wrap = useCallback(
-    (before: string, after = before, placeholder = "") => {
-      const el = area.current;
-      if (!el) return;
-      const { selectionStart: s, selectionEnd: e, value } = el;
-      const picked = value.slice(s, e) || placeholder;
-
-      // Already wrapped? Unwrap instead, so the button toggles rather than
-      // stacking ****bold**** on a second press. Two shapes count as wrapped:
-      // the markers just outside the selection (`**|bold|**`), and the markers
-      // inside it (`|**bold**|`, what a double-click-drag or Ctrl+A selects).
-      const outerStart = s - before.length;
-      const outerEnd = e + after.length;
-      if (
-        outerStart >= 0 &&
-        value.slice(outerStart, s) === before &&
-        value.slice(e, outerEnd) === after
-      ) {
-        const inner = value.slice(s, e);
-        applyEdit(outerStart, outerEnd, inner, {
-          start: outerStart,
-          end: outerStart + inner.length,
-        });
-        return;
-      }
-      if (
-        e - s >= before.length + after.length &&
-        value.slice(s, e).startsWith(before) &&
-        value.slice(s, e).endsWith(after)
-      ) {
-        const inner = value.slice(s + before.length, e - after.length);
-        applyEdit(s, e, inner, { start: s, end: s + inner.length });
-        return;
-      }
-
-      applyEdit(s, e, before + picked + after, {
-        start: s + before.length,
-        end: s + before.length + picked.length,
-      });
-    },
-    [applyEdit],
-  );
-
-  /** Insert a block at the caret, on its own line. */
-  const block = useCallback(
-    (snippet: string) => {
-      const el = area.current;
-      if (!el) return;
-      const { selectionStart: s, value } = el;
-      const atLineStart = s === 0 || value[s - 1] === "\n";
-      const text = (atLineStart ? "" : "\n") + snippet;
-      applyEdit(s, s, text);
-    },
-    [applyEdit],
-  );
-
-  /* ── Image upload ──
-   *
-   * The flow is placeholder-first: a token goes in at the caret immediately, the
-   * upload runs, and the token is then replaced with the real `![alt](url)` —
-   * or removed, on failure. Inserting at the *caret's position on completion*
-   * instead would land the image mid-sentence for anyone who kept typing while
-   * a large file uploaded, which is exactly when it matters.
-   */
   const [uploadsInFlight, setUploadsInFlight] = useState(0);
-  const uploadSeq = useRef(0);
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  /** Replace a placeholder token wherever the author has since moved it. */
-  const replaceToken = useCallback(
-    (token: string, replacement: string) => {
-      const el = area.current;
-      if (!el) return;
-      const idx = el.value.indexOf(token);
-      if (idx === -1) {
-        // The author deleted the placeholder mid-upload: that reads as "never
-        // mind", so a success is dropped rather than re-inserted somewhere
-        // surprising.
-        return;
-      }
-      applyEdit(idx, idx + token.length, replacement);
-    },
-    [applyEdit],
-  );
 
   /**
    * Upload one file; resolve to its URL and alt text, or null after putting
@@ -390,208 +344,122 @@ export function ReviewEditor({
     }
   }, []);
 
-  const uploadImages = useCallback(
-    async (files: Iterable<File>) => {
-      for (const file of files) {
-        if (!file.type.startsWith("image/")) continue;
-        const token = `![Uploading ${file.name}…](upload-${++uploadSeq.current})`;
-        block(`${token}\n\n`);
-        const uploaded = await uploadOne(file);
-        if (uploaded) replaceToken(token, `![${uploaded.alt}](${uploaded.url})`);
-        else replaceToken(token, "");
-      }
-    },
-    [block, replaceToken, uploadOne],
-  );
-
-  /* ── Keyboard ── */
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    const el = e.currentTarget;
-    const mod = e.metaKey || e.ctrlKey;
-
-    if (mod && e.shiftKey && e.key.toLowerCase() === "p") {
-      e.preventDefault();
-      setTab((t) => (t === "preview" ? "write" : "preview"));
-      return;
-    }
-
-    if (mod && !e.shiftKey && !e.altKey) {
-      const k = e.key.toLowerCase();
-      const shortcuts: Record<string, () => void> = {
-        b: () => wrap("**", "**", "bold"),
-        i: () => wrap("*", "*", "italic"),
-        k: () => wrap("[", "](https://)", "link text"),
-        e: () => wrap("`", "`", "code"),
-      };
-      if (shortcuts[k]) {
-        e.preventDefault();
-        shortcuts[k]();
-        return;
-      }
-      if (k === "s") {
-        // The browser's Save Page is never what someone writing a review wants.
-        e.preventDefault();
-        void saveDraftNow();
-        return;
-      }
-    }
-
-    // ── Tab: indent list items, but never steal Tab from keyboard navigation.
-    // Tab only indents where indenting is plausibly meant — inside a list item,
-    // or across a multi-line selection. Everywhere else it moves focus, which is
-    // the behaviour someone tabbing through the form depends on.
-    if (e.key === "Tab" && !mod && !e.altKey) {
-      const { selectionStart: s, selectionEnd: t, value } = el;
-      const lineStart = value.lastIndexOf("\n", s - 1) + 1;
-      const lineEnd = value.indexOf("\n", lineStart) === -1 ? value.length : value.indexOf("\n", lineStart);
-      const inList = /^\s*([-*+]|\d+\.)\s/.test(value.slice(lineStart, lineEnd));
-      const multiline = value.slice(s, t).includes("\n");
-
-      if (!inList && !multiline) return; // let focus move
-
-      e.preventDefault();
-      const blockStart = lineStart;
-      const nlAfter = value.indexOf("\n", t);
-      const blockEnd = nlAfter === -1 ? value.length : nlAfter;
-      const lines = value.slice(blockStart, blockEnd).split("\n");
-      const shifted = e.shiftKey
-        ? lines.map((l) => l.replace(/^ {1,2}/, ""))
-        : lines.map((l) => `  ${l}`);
-      const next = shifted.join("\n");
-      applyEdit(blockStart, blockEnd, next, {
-        start: blockStart,
-        end: blockStart + next.length,
-      });
-      return;
-    }
-
-    // ── Enter: continue the structure the caret is inside.
-    if (e.key === "Enter" && !e.shiftKey && !mod) {
-      const upto = el.value.slice(0, el.selectionStart);
-      const line = upto.slice(upto.lastIndexOf("\n") + 1);
-
-      // A checkbox is a list item with a box, so it has to be tested first.
-      const task = /^(\s*)([-*+])\s+\[[ xX]\]\s+(.*)$/.exec(line);
-      const listItem = /^(\s*)([-*+]|\d+\.)\s+(.*)$/.exec(line);
-      const quote = /^(\s*)>\s?(.*)$/.exec(line);
-      const m = task ?? listItem ?? quote;
-      if (!m) return;
-
-      e.preventDefault();
-      const at = el.selectionStart;
-
-      const rest = task ? m[3] : listItem ? m[3] : m[2];
-      if (rest.trim() === "") {
-        // Empty item: end the structure rather than making another one.
-        applyEdit(at - line.length, at, "");
-        return;
-      }
-
-      let insert: string;
-      if (task) {
-        insert = `\n${m[1]}${m[2]} [ ] `;
-      } else if (listItem) {
-        const marker = m[2];
-        insert = `\n${m[1]}${
-          /^\d+\.$/.test(marker) ? `${Number.parseInt(marker, 10) + 1}.` : marker
-        } `;
-      } else {
-        insert = `\n${m[1]}> `;
-      }
-      applyEdit(at, at, insert);
-    }
-  }
-
-  /**
-   * Pasting a URL over selected text makes a link out of it.
-   *
-   * This is the one paste anyone does deliberately in a review — dropping a
-   * source onto the phrase it supports — and without it the paste destroys the
-   * phrase and has to be undone and redone by hand.
-   */
-  function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
-    const el = e.currentTarget;
-
-    // A pasted image (screenshot, copied picture) uploads directly. Checked
-    // before the URL branch: when both are on the clipboard, the file is the
-    // deliberate payload.
-    const images = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
-    if (images.length > 0) {
-      e.preventDefault();
-      void uploadImages(images);
-      return;
-    }
-
-    const { selectionStart: s, selectionEnd: t } = el;
-    if (s === t) return; // nothing selected — a normal paste
-
-    const pasted = e.clipboardData.getData("text/plain").trim();
-    if (!/^https?:\/\/\S+$/i.test(pasted) || /\s/.test(pasted)) return;
-
-    e.preventDefault();
-    const picked = el.value.slice(s, t);
-    const link = `[${picked}](${pasted})`;
-    applyEdit(s, t, link, { start: s + 1, end: s + 1 + picked.length });
-  }
-
-  /** Dropping image files onto the text uploads them where they landed. */
-  function onDrop(e: React.DragEvent<HTMLTextAreaElement>) {
-    const images = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
-    if (images.length === 0) return; // dropped text — the browser handles it
-    e.preventDefault();
-    void uploadImages(images);
-  }
-
   /* ── Autosave: this browser first (instant, offline-proof) ── */
+  function storeLocally(draft: ReviewDraft) {
+    try {
+      window.localStorage.setItem(
+        storeKey,
+        JSON.stringify({
+          at: new Date().toISOString(),
+          draft,
+          rated,
+          id: draftId.current,
+        } satisfies StoredDraft),
+      );
+      setSavedAt(new Date().toLocaleTimeString("en-US", { timeStyle: "short" }));
+    } catch {
+      /* storage full or blocked — saving is best-effort */
+    }
+  }
+
+  function clearLocal() {
+    try {
+      window.localStorage.removeItem(storeKey);
+    } catch {
+      /* storage blocked — nothing to clean up */
+    }
+  }
+
+  // The effects and listeners below outlive a render; they call through this.
+  const latest = useRef({ current, storeLocally, pushDraft });
+  useEffect(() => {
+    latest.current = { current, storeLocally, pushDraft };
+  });
+
   useEffect(() => {
     if (!dirty.current) return;
-    const t = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(
-          storeKey,
-          JSON.stringify({ at: new Date().toISOString(), draft: v }),
-        );
-        setSavedAt(new Date().toLocaleTimeString("en-US", { timeStyle: "short" }));
-      } catch {
-        /* storage full or blocked — saving is best-effort */
-      }
-    }, 900);
+    const t = window.setTimeout(() => latest.current.storeLocally(latest.current.current()), 900);
     return () => window.clearTimeout(t);
-  }, [v, storeKey]);
+  }, [v, rated, storeKey]);
+
+  // A phone does not close a page, it stops it: switching apps may be the last
+  // event this tab ever gets, and `beforeunload` does not fire for it.
+  useEffect(() => {
+    function onHide() {
+      if (document.visibilityState === "hidden" && dirty.current) {
+        latest.current.storeLocally(latest.current.current());
+      }
+    }
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+
+  // Following a link inside the site fires neither of the browser's leaving events.
+  useEffect(
+    () => () => {
+      if (dirty.current) latest.current.storeLocally(latest.current.current());
+    },
+    [],
+  );
+
+  // Safari before 26 and Firefox ignore `field-sizing`, and a long title would
+  // scroll out of its one line there.
+  useEffect(() => {
+    const el = document.getElementById("rv-title");
+    if (!el || CSS.supports("field-sizing", "content")) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [v.title]);
 
   /* ── Autosave: then the server, so the draft survives this device ── */
-  useEffect(() => {
-    if (!dirty.current || !serverDrafts) return;
-    // Nothing to attach a draft to until a film is chosen, and no point storing
-    // an untouched shell. Returning early rather than setting state here matters:
-    // a setState in the effect body re-renders during commit, which re-runs this
-    // effect, which is a cascade for no benefit. The label below derives the
-    // "local only" case from `v` instead.
-    if (!v.movieId || (!v.content.trim() && !v.title.trim())) return;
-
-    const t = window.setTimeout(async () => {
-      setServerState("saving");
-      try {
-        const res = await fetch("/api/v1/my/drafts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...v, id: draftId.current ?? undefined }),
-        });
-        if (!res.ok) {
-          setServerState("local");
-          return;
-        }
-        const data = await res.json();
-        draftId.current = data.id;
-        setServerState("saved");
-      } catch {
-        // offline or blocked — the local copy above is still authoritative
+  const pushing = useRef(false);
+  async function pushDraft(): Promise<boolean> {
+    // One at a time: two first saves in flight would each create a draft.
+    if (pushing.current) return false;
+    pushing.current = true;
+    const d = current();
+    const at = version.current;
+    setServerState("saving");
+    try {
+      const res = await fetch("/api/v1/my/drafts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...d, id: draftId.current ?? undefined }),
+      });
+      if (!res.ok) {
+        // The row was deleted elsewhere: the next save starts a new one.
+        if (res.status === 404 && !reviewId) draftId.current = null;
         setServerState("local");
+        return false;
       }
-    }, 4000);
+      const data = (await res.json()) as { id: string };
+      draftId.current = data.id;
+      setSavedAt(new Date().toLocaleTimeString("en-US", { timeStyle: "short" }));
+      setServerState("saved");
+      if (version.current === at) {
+        // The account has everything, so there is nothing to warn about on the
+        // way out and nothing for this browser to offer back next time.
+        dirty.current = false;
+        setIsDirty(false);
+        clearLocal();
+      }
+      return true;
+    } catch {
+      setServerState("local"); // offline: the browser copy is authoritative
+      return false;
+    } finally {
+      pushing.current = false;
+    }
+  }
+
+  useEffect(() => {
+    if (!dirty.current || !serverDrafts || busy) return;
+    // Nothing to attach a draft to until a film is chosen, and no point storing
+    // an untouched shell.
+    if (!v.movieId || (!v.content.trim() && !v.title.trim())) return;
+    const t = window.setTimeout(() => void latest.current.pushDraft(), 4000);
     return () => window.clearTimeout(t);
-  }, [v, serverDrafts]);
+  }, [v, serverDrafts, busy]);
 
   /* ── Is this slug still free? ──
    *
@@ -624,6 +492,13 @@ export function ReviewEditor({
           return;
         }
         const data = (await res.json()) as { available: boolean; reason: string };
+        if (!data.available && data.reason !== "invalid" && !slugTouched) {
+          // Nobody chose this address, so nobody should have to fix it.
+          const base = autoSlugBase.current;
+          const n = candidate === base ? 2 : Number(candidate.slice(base.length + 1)) + 1;
+          setV((prev) => (prev.slug === candidate ? { ...prev, slug: `${base}-${n || 2}` } : prev));
+          return;
+        }
         setRemoteSlug({
           slug: candidate,
           state: data.available ? "free" : data.reason === "invalid" ? "invalid" : "taken",
@@ -638,7 +513,7 @@ export function ReviewEditor({
       controller.abort();
       window.clearTimeout(t);
     };
-  }, [v.slug, localSlug, reviewId, initial?.slug]);
+  }, [v.slug, localSlug, reviewId, initial?.slug, slugTouched]);
 
   /* ── Guard against losing work ── */
   useEffect(() => {
@@ -651,37 +526,22 @@ export function ReviewEditor({
 
   /* ── Saving ── */
 
-  // Ctrl+S and the autosave timer share one path, so "saved" always means the
-  // same thing.
+  // Ctrl+S and the button share one path, so "saved" always means the same thing.
   async function saveDraftNow() {
     if (!serverDrafts) {
       // No drafts channel here — a published review, or an admin editing
-      // someone else's. Ctrl+S still has to mean "save": it goes through the
-      // validated API in place, without the navigation the Save button does.
-      // It used to silently do nothing, which for a shortcut whose entire job
-      // is reassurance is the worst possible behaviour.
+      // someone else's. It goes through the validated API in place.
       await saveInPlace();
       return;
     }
-    if (!v.movieId) return;
-    setServerState("saving");
-    try {
-      const res = await fetch("/api/v1/my/drafts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...v, id: draftId.current ?? undefined }),
-      });
-      if (!res.ok) {
-        setServerState("local");
-        return;
-      }
-      const data = await res.json();
-      draftId.current = data.id;
-      setSavedAt(new Date().toLocaleTimeString("en-US", { timeStyle: "short" }));
-      setServerState("saved");
-    } catch {
-      setServerState("local");
+    const d = current();
+    storeLocally(d);
+    if (!d.movieId) {
+      setError("Kept in this browser. Pick a film and it saves to your account too.");
+      return;
     }
+    setError(null);
+    await pushDraft();
   }
 
   /**
@@ -694,9 +554,11 @@ export function ReviewEditor({
   async function saveInPlace() {
     const target = reviewId ?? draftId.current;
     if (!target || busy) return;
-    const problem = firstProblem();
+    const d = current();
+    const at = version.current;
+    const problem = firstProblem(d);
     if (problem) {
-      setError(problem);
+      fail(problem);
       return;
     }
 
@@ -707,10 +569,10 @@ export function ReviewEditor({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...v,
-          excerpt: v.excerpt || undefined,
-          verdict: v.verdict || undefined,
-          rating: Number(v.rating),
+          ...d,
+          excerpt: d.excerpt || undefined,
+          verdict: d.verdict || undefined,
+          rating: Number(d.rating),
         }),
       });
       if (!res.ok) {
@@ -719,15 +581,13 @@ export function ReviewEditor({
         setError(data.error ?? "Save failed — your text is still in this browser.");
         return;
       }
-      dirty.current = false;
-      setIsDirty(false);
+      if (version.current === at) {
+        dirty.current = false;
+        setIsDirty(false);
+        clearLocal();
+      }
       setSavedAt(new Date().toLocaleTimeString("en-US", { timeStyle: "short" }));
       setServerState("saved");
-      try {
-        window.localStorage.removeItem(storeKey);
-      } catch {
-        /* storage blocked — nothing to clean up */
-      }
     } catch {
       setServerState("local");
       setError("Network error — your text is saved in this browser, try again.");
@@ -735,16 +595,42 @@ export function ReviewEditor({
   }
 
   /** What is missing before this can be published, in the order to fix it. */
-  function firstProblem(): string | null {
-    if (!v.movieId) return "Pick the film this review is about.";
-    if (!v.title.trim()) return "Give the review a title.";
-    if (!v.content.trim()) return "The review has no body yet.";
-    if (!v.slug.trim()) return "The URL slug is empty.";
+  function firstProblem(d: ReviewDraft): { field: Field; text: string } | null {
+    if (!d.movieId) return { field: "film", text: "Pick the film this review is about." };
+    if (!rated) return { field: "score", text: "Give the film a score." };
+    if (!d.title.trim()) return { field: "title", text: "Give the review a title." };
+    if (!d.content.trim()) return { field: "body", text: "The review has no text yet." };
+    if (!d.slug.trim()) return { field: "slug", text: "The web address is empty." };
     if (slugState === "invalid") {
-      return "The URL slug may only contain lowercase letters, numbers and hyphens.";
+      return {
+        field: "slug",
+        text: "The web address may only contain lowercase letters, numbers and hyphens.",
+      };
     }
-    if (slugState === "taken") return "That URL slug is already in use — choose another.";
+    if (slugState === "taken") {
+      return { field: "slug", text: "That web address is already in use. Choose another." };
+    }
     return null;
+  }
+
+  /** Take the author to the thing that is missing, not just name it. */
+  function jumpTo(field: Field) {
+    if (field === "slug") setDetailsOpen(true);
+    if (field === "body") openTab("write");
+    // After the tab or the panel has had a render to appear in.
+    window.setTimeout(() => {
+      const el =
+        field === "body"
+          ? document.querySelector<HTMLElement>(".cx-writing .cx-richtext")
+          : document.getElementById(`rv-${field}`);
+      el?.scrollIntoView({ block: "center" });
+      el?.focus({ preventScroll: true });
+    }, 50);
+  }
+
+  function fail(problem: { field: Field; text: string }) {
+    setError(problem.text);
+    jumpTo(problem.field);
   }
 
   /**
@@ -761,13 +647,14 @@ export function ReviewEditor({
     if (busy) return;
     setError(null);
 
+    const d = current();
     if (intent === "PUBLISHED") {
-      const problem = firstProblem();
+      const problem = firstProblem(d);
       if (problem) {
-        setError(problem);
+        fail(problem);
         return;
       }
-    } else if (!v.movieId || !v.title.trim()) {
+    } else if (!d.movieId || !d.title.trim()) {
       setError("A draft needs at least a film and a title.");
       return;
     }
@@ -775,11 +662,11 @@ export function ReviewEditor({
     setBusy(true);
     try {
       const payload = {
-        ...v,
+        ...d,
         status: intent,
-        excerpt: v.excerpt || undefined,
-        verdict: v.verdict || undefined,
-        rating: Number(v.rating),
+        excerpt: d.excerpt || undefined,
+        verdict: d.verdict || undefined,
+        rating: Number(d.rating),
       };
       // If autosave already created a server draft, publishing updates that row
       // rather than creating a second review.
@@ -803,12 +690,9 @@ export function ReviewEditor({
       dirty.current = false;
       setIsDirty(false);
       setV((prev) => ({ ...prev, status: intent }));
-      try {
-        window.localStorage.removeItem(storeKey);
-      } catch {
-        /* nothing to clean up if storage is blocked */
-      }
-      router.push(doneHref);
+      clearLocal();
+      // A first publication ends on the thing itself. Elsewhere, back to the list.
+      router.push(intent === "PUBLISHED" && !published && draftSync ? `/reviews/${d.slug}` : doneHref);
       router.refresh();
     } catch {
       setError("Network error — your draft is saved in this browser, try again.");
@@ -827,157 +711,50 @@ export function ReviewEditor({
   // Before this the preview silently fell back to "This film" with no trailer and
   // no stills for anything the page had not been handed up front.
   const chosen = knownMovies.get(v.movieId);
-  const media: ReviewMedia = {
-    title: chosen?.title ?? "This film",
-    trailerKey: chosen?.trailerKey ?? null,
-    stills: chosen?.stills ?? [],
-  };
-  const words = countWords(v.content);
-  const minutes = readingMinutes(v.content);
+  const trailerKey = chosen?.trailerKey ?? null;
+  const stills = chosen?.stills;
+  const media = useMemo<ReviewMedia>(
+    () => ({ title: chosen?.title ?? "This film", trailerKey, stills: stills ?? [] }),
+    [chosen?.title, trailerKey, stills],
+  );
+  // One pass over the text per change to it, not per keystroke in another field.
+  const { words, minutes, counted } = useMemo(
+    () => ({
+      words: countWords(v.content),
+      minutes: readingMinutes(v.content),
+      counted: reviewWordCount(v.content),
+    }),
+    [v.content],
+  );
 
-  const saveLabel = !savedAt
-    ? null
-    : serverState === "saving"
-      ? "saving…"
-      : serverState === "saved"
-        ? `saved to your account ${savedAt}`
-        : !v.movieId
-          ? `saved in this browser ${savedAt} — pick a film to sync`
-          : `saved in this browser ${savedAt}`;
+  const published = v.status === "PUBLISHED";
+  const saveLabel =
+    uploadsInFlight > 0
+      ? `Uploading ${uploadsInFlight} image${uploadsInFlight > 1 ? "s" : ""}…`
+      : serverState === "saving"
+        ? "Saving…"
+        : !savedAt
+          ? isDirty
+            ? "Not saved yet"
+            : null
+          : serverState === "saved"
+            ? `Saved to your account ${savedAt}`
+            : !v.movieId
+              ? `Saved in this browser ${savedAt}. Pick a film to sync`
+              : `Saved in this browser ${savedAt}`;
 
-  const toolGroups: ToolAction[][] = [
-    [
-      {
-        id: "bold",
-        label: "Bold",
-        hint: `${MOD}+B`,
-        glyph: Glyphs.bold,
-        run: () => wrap("**", "**", "bold"),
-      },
-      {
-        id: "italic",
-        label: "Italic",
-        hint: `${MOD}+I`,
-        glyph: Glyphs.italic,
-        run: () => wrap("*", "*", "italic"),
-      },
-      {
-        id: "strike",
-        label: "Strikethrough",
-        hint: "~~text~~",
-        glyph: Glyphs.strike,
-        run: () => wrap("~~", "~~", "struck"),
-      },
-      {
-        id: "highlight",
-        label: "Highlight",
-        hint: "==text==",
-        glyph: Glyphs.highlight,
-        run: () => wrap("==", "==", "highlight"),
-      },
-      {
-        id: "code",
-        label: "Inline code",
-        hint: `${MOD}+E`,
-        glyph: Glyphs.code,
-        run: () => wrap("`", "`", "code"),
-      },
-      {
-        id: "link",
-        label: "Link",
-        hint: `${MOD}+K — or paste a URL over a selection`,
-        glyph: Glyphs.link,
-        run: () => wrap("[", "](https://)", "link text"),
-      },
-    ],
-    [
-      {
-        id: "h2",
-        label: "Section heading",
-        hint: "## — becomes a contents entry",
-        glyph: Glyphs.heading,
-        run: () => block("## Section\n\n"),
-      },
-      {
-        id: "h3",
-        label: "Subheading",
-        hint: "### — nested under the section above",
-        glyph: Glyphs.subheading,
-        run: () => block("### Subsection\n\n"),
-      },
-      {
-        id: "quote",
-        label: "Pull quote",
-        hint: "> — set large as a section beat",
-        glyph: Glyphs.quote,
-        run: () => block("> A line worth pulling out\n\n"),
-      },
-      {
-        id: "list",
-        label: "List",
-        hint: "- — Enter continues it, Tab indents",
-        glyph: Glyphs.list,
-        run: () => block("- point\n- point\n\n"),
-      },
-      {
-        id: "rule",
-        label: "Divider",
-        hint: "--- — a break between movements",
-        glyph: Glyphs.rule,
-        run: () => block("---\n\n"),
-      },
-    ],
-    [
-      {
-        id: "spoiler",
-        label: "Spoiler block",
-        hint: "hidden until the reader reveals it",
-        glyph: Glyphs.spoiler,
-        run: () => block(":::spoiler\nWhat happens in the third act…\n:::\n\n"),
-      },
-      {
-        id: "trailer",
-        label: "Trailer",
-        hint: chosen?.trailerKey
-          ? "this film's trailer, inline"
-          : chosen
-            ? "no trailer on file for this film"
-            : "pick a film first",
-        glyph: Glyphs.play,
-        disabled: !chosen?.trailerKey,
-        run: () => block(":::trailer\n\n"),
-      },
-      {
-        id: "still",
-        label: "Still",
-        hint: media.stills.length
-          ? `${media.stills.length} on file — each press inserts the next`
-          : chosen
-            ? "no stills on file for this film"
-            : "pick a film first",
-        disabled: media.stills.length === 0,
-        glyph: Glyphs.image,
-        run: () => {
-          // Cycle: the first press inserts still 1, the next still 2… so a
-          // review can use the whole set without anyone hand-editing indexes.
-          const text = area.current?.value ?? v.content;
-          const used = (text.match(/^:::\s*still/gim) ?? []).length;
-          block(`:::still ${(used % media.stills.length) + 1}\n\n`);
-        },
-      },
-      {
-        id: "upload",
-        label: "Upload image",
-        hint: "JPEG, PNG, WebP, AVIF or GIF up to 20 MB — or paste / drop one",
-        glyph: Glyphs.upload,
-        run: () => fileInput.current?.click(),
-      },
-    ],
+  const steps: { field: Field; label: string; done: boolean }[] = [
+    { field: "film", label: "Film", done: Boolean(v.movieId) },
+    { field: "score", label: "Score", done: rated },
+    { field: "title", label: "Title", done: Boolean(v.title.trim()) },
+    { field: "body", label: "Review", done: Boolean(v.content.trim()) },
   ];
+  const next = steps.find((s) => !s.done);
+  const publishLabel = busy ? "Saving…" : published ? "Save changes" : "Publish";
 
   const slugNote =
     slugState === "taken"
-      ? { tone: "text-red-400", text: "Already in use — pick another." }
+      ? { tone: "text-red-400", text: "Already in use. Choose another." }
       : slugState === "invalid"
         ? { tone: "text-red-400", text: "Lowercase letters, numbers and hyphens only." }
         : slugState === "checking"
@@ -986,341 +763,424 @@ export function ReviewEditor({
             ? { tone: "text-positive", text: "Available." }
             : null;
 
+  const emptyPreview = <p className="text-sm text-muted">Nothing to preview yet.</p>;
+
   return (
     // Not a submit-driven form: the two save buttons mean different things and
-    // the intent is passed explicitly. `noValidate` is absent because the native
-    // `required`/`pattern` hints still help, but validation runs in `save`.
-    <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
+    // the intent is passed explicitly.
+    <form
+      onSubmit={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        // Both writing surfaces handle this themselves; here it covers the rest.
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && !e.defaultPrevented) {
+          e.preventDefault();
+          void saveDraftNow();
+        }
+      }}
+      className="cx-writing"
+    >
       {offerRestore && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-accent-dim bg-accent/10 px-4 py-2.5 text-sm">
-          <span>
-            An unsaved draft from this browser is available
-            {stored?.at ? ` (${new Date(stored.at).toLocaleString("en-US")})` : ""}.
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-accent-dim bg-accent/10 px-4 py-2 text-sm">
+          <span className="py-1">
+            This browser kept unsaved work
+            {stored?.at ? ` from ${new Date(stored.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : ""}
+            .
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              setV(stored!.draft);
-              setSlugTouched(Boolean(stored!.draft.slug));
-              setRestoreHandled(true);
-              markDirty();
-            }}
-            className="font-semibold text-accent underline underline-offset-2"
-          >
-            Restore it
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              try {
-                window.localStorage.removeItem(storeKey);
-              } catch {
-                /* nothing to remove */
-              }
-              setRestoreHandled(true);
-            }}
-            className="text-muted underline underline-offset-2 hover:text-foreground"
-          >
-            Discard it
-          </button>
+          <span className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setV(stored!.draft);
+                setRated(stored!.rated ?? stored!.draft.rating !== EMPTY.rating);
+                if (!reviewId && stored!.id) draftId.current = stored!.id;
+                setSlugTouched(
+                  Boolean(stored!.draft.slug) &&
+                    stored!.draft.slug !== slugify(stored!.draft.title),
+                );
+                autoSlugBase.current = slugify(stored!.draft.title);
+                setRestoreHandled(true);
+                markDirty();
+              }}
+              className="py-2 font-semibold text-accent underline underline-offset-2"
+            >
+              Restore
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearLocal();
+                setRestoreHandled(true);
+              }}
+              className="py-2 text-muted underline underline-offset-2 hover:text-foreground"
+            >
+              Discard
+            </button>
+          </span>
         </div>
       )}
 
-      {/* ── The film and the score ── */}
-      <fieldset className="space-y-4 rounded-xl border border-line bg-surface p-5">
-        <legend className={legend}>The film and your score</legend>
-        <div>
-          <span className="text-sm text-muted">Film</span>
-          <div className="mt-1">
-            <MoviePicker
-              initial={movies}
-              value={v.movieId}
-              selected={knownMovies.get(v.movieId) ?? null}
-              onChange={(m) => {
-                // Remember it before selecting it, so the preview has its media
-                // on the same render.
-                setKnownMovies((prev) => new Map(prev).set(m.id, m));
-                set("movieId", m.id);
-              }}
+      <div
+        className={`grid gap-5 lg:items-start ${
+          tab === "split" ? "" : "lg:grid-cols-[minmax(0,1fr)_18rem]"
+        }`}
+      >
+        <div className="min-w-0 space-y-4">
+          {/* ── The film and the score ── */}
+          <section aria-label="Film and score" className={`${panel} flex gap-4`}>
+            <FilmThumb
+              poster={chosen?.poster}
+              className="hidden h-[126px] w-[84px] min-[400px]:block"
             />
-          </div>
-        </div>
-        <div>
-          <span className="text-sm text-muted">Rating</span>
-          <div className="mt-2">
-            <StarPicker value={v.rating} onChange={(r) => set("rating", r)} />
-          </div>
-        </div>
-      </fieldset>
-
-      {/* ── Headline material ── */}
-      <fieldset className="space-y-4 rounded-xl border border-line bg-surface p-5">
-        <legend className={legend}>How it is introduced</legend>
-
-        <label className={label}>
-          <span className="text-muted">Title</span>
-          <input
-            maxLength={200}
-            value={v.title}
-            onChange={(e) => {
-              set("title", e.target.value);
-              if (!slugTouched) set("slug", slugify(e.target.value));
-            }}
-            placeholder="Crossing the Line — Rewatching Parasite"
-            className={input}
-          />
-        </label>
-
-        <label className={label}>
-          <span className="text-muted">The verdict — your conclusion in one line</span>
-          <input
-            maxLength={300}
-            value={v.verdict}
-            onChange={(e) => set("verdict", e.target.value)}
-            placeholder="Bong draws class with architecture instead of dialogue, and it still lands."
-            className={input}
-          />
-          <span className="mt-1 block text-xs text-muted">
-            Shown above the review, next to your score, and quoted in search results. Leave it
-            blank and we&apos;ll phrase one from the rating.
-          </span>
-        </label>
-
-        <label className={label}>
-          <span className="text-muted">Excerpt — the teaser on cards and listings</span>
-          <textarea
-            rows={2}
-            maxLength={500}
-            value={v.excerpt}
-            onChange={(e) => set("excerpt", e.target.value)}
-            className={input}
-          />
-        </label>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={label}>
-            <span className="text-muted">Spoilers</span>
-            <select
-              value={v.spoilers}
-              onChange={(e) => set("spoilers", e.target.value as ReviewDraft["spoilers"])}
-              className={input}
-            >
-              <option value="NONE">Spoiler-free</option>
-              <option value="MILD">Minor spoilers</option>
-              <option value="FULL">Full spoilers</option>
-            </select>
-          </label>
-          <label className={label}>
-            <span className="text-muted">URL slug</span>
-            <input
-              maxLength={120}
-              value={v.slug}
-              onChange={(e) => {
-                setSlugTouched(true);
-                set("slug", e.target.value);
-              }}
-              aria-invalid={slugState === "taken" || slugState === "invalid"}
-              className={`${input} font-mono ${
-                slugState === "taken" || slugState === "invalid" ? "border-red-400/60" : ""
-              }`}
-            />
-            <span className={`mt-1 block h-4 text-xs ${slugNote?.tone ?? "text-muted"}`}>
-              {slugNote?.text ?? ""}
-            </span>
-          </label>
-        </div>
-      </fieldset>
-
-      {/* ── The review itself ── */}
-      <fieldset className="rounded-xl border border-line bg-surface p-5">
-        <legend className={legend}>The review</legend>
-
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <div className="mr-auto flex gap-1.5 rounded-lg border border-line p-0.5">
-            {(["write", "markdown", "split", "preview"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTab(t)}
-                title={
-                  t === "write"
-                    ? "Visual editor — formatting stays formatting"
-                    : t === "markdown"
-                      ? "The same review as markdown source"
-                      : t === "split"
-                        ? "Source and result side by side"
-                        : `${t} — ${MOD}+Shift+P toggles`
-                }
-                // Split needs the width for two columns; on a phone the tabs are
-                // the whole interface.
-                className={`rounded px-3 py-1 text-xs font-semibold capitalize transition-colors ${
-                  tab === t ? "bg-accent text-black" : "text-muted hover:text-foreground"
-                } ${t === "split" ? "hidden lg:block" : ""}`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          <span className="font-mono text-[11px] text-muted">
-            {words.toLocaleString("en-US")} words · {minutes} min read
-            {uploadsInFlight > 0 && (
-              <span className="ml-2 text-accent">
-                uploading {uploadsInFlight} image{uploadsInFlight > 1 ? "s" : ""}…
-              </span>
-            )}
-            {saveLabel && <span className="ml-2 text-accent/80">{saveLabel}</span>}
-            {!saveLabel && isDirty && <span className="ml-2">unsaved</span>}
-          </span>
-        </div>
-
-        {tab === "write" && (
-          <div className="mt-3">
-            <RichEditor
-              value={v.content}
-              onChange={(md) => set("content", md)}
-              onSaveShortcut={() => void saveDraftNow()}
-              uploadImage={uploadOne}
-              media={{ trailerKey: chosen?.trailerKey ?? null, stills: media.stills }}
-            />
-          </div>
-        )}
-
-        {(tab === "markdown" || tab === "split") ? (
-          <>
-            <div className="mt-3">
-              <EditorToolbar groups={toolGroups} />
-              {/* Behind the toolbar's Upload button. Value is reset after each
-                  pick so choosing the same file twice fires change twice. */}
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files?.length) void uploadImages(Array.from(e.target.files));
-                  e.target.value = "";
+            <div className="min-w-0 flex-1 space-y-3">
+              <MoviePicker
+                inputId="rv-film"
+                initial={movies}
+                value={v.movieId}
+                selected={chosen ?? null}
+                onChange={(m) => {
+                  // The editor is rebuilt around the new film's trailer and stills.
+                  flushBody.current?.();
+                  setKnownMovies((prev) => new Map(prev).set(m.id, m));
+                  set("movieId", m.id);
+                  if (!slugTouched) follow(v.title, m);
+                }}
+              />
+              <StarPicker
+                id="rv-score"
+                value={v.rating}
+                rated={rated}
+                onChange={(r) => {
+                  setRated(true);
+                  set("rating", r);
                 }}
               />
             </div>
+          </section>
 
-            <div
-              className={
-                tab === "split"
-                  ? "mt-3 grid gap-4 lg:grid-cols-2 lg:items-start"
-                  : "mt-3"
-              }
-            >
+          {/* ── The review itself ── */}
+          <section aria-label="Your review">
             <textarea
-              ref={area}
-              rows={22}
-              value={v.content}
-              onChange={(e) => set("content", e.target.value)}
-              onKeyDown={onKeyDown}
-              onPaste={onPaste}
-              onDrop={onDrop}
-              onDragOver={(e) => {
-                // Without this the browser navigates to the dropped file.
-                if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+              id="rv-title"
+              rows={1}
+              maxLength={200}
+              value={v.title}
+              aria-label="Title"
+              enterKeyHint="next"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault(); // a title is one line; Enter starts the review
+                jumpTo("body");
               }}
-              spellCheck
-              placeholder={
-                "## Space is class\n\nIn *Parasite* the camera never stops moving vertically…\n\n> The film never explains class through dialogue. You feel it.\n\n:::trailer\n\n:::spoiler\nThe basement reveal changes everything about the first hour.\n:::"
-              }
-              className={`${input} mt-0 font-mono leading-relaxed`}
+              onChange={(e) => {
+                const title = e.target.value.replace(/\n+/g, " ");
+                set("title", title);
+                if (!slugTouched) follow(title, chosen);
+              }}
+              placeholder="Title"
+              className="field-sizing-content block w-full resize-none bg-transparent px-1 py-2 text-2xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted/60 sm:text-3xl"
             />
 
-            {tab === "split" && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
               <div
-                aria-live="off"
-                className="max-h-[36rem] overflow-y-auto rounded-lg border border-line bg-background p-5"
+                role="group"
+                aria-label="View"
+                className="flex gap-1 rounded-lg border border-line p-0.5"
               >
-                {v.content.trim() ? (
-                  <ReviewBody content={v.content} media={media} />
-                ) : (
-                  <p className="text-sm text-muted">
-                    The rendered review appears here as you type.
-                  </p>
-                )}
+                {TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => openTab(t.id)}
+                    title={t.hint}
+                    aria-pressed={tab === t.id}
+                    // Split needs the width for two columns.
+                    className={`min-h-9 rounded px-3 text-xs font-semibold transition-colors sm:min-h-7 ${
+                      tab === t.id ? "bg-accent text-black" : "text-muted hover:text-foreground"
+                    } ${t.id === "split" ? "hidden lg:block" : ""}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
-            )}
+              <span className="ml-auto text-xs tabular-nums text-muted">
+                {words === 0 ? "" : `${words.toLocaleString("en-US")} ${words === 1 ? "word" : "words"} · ${minutes} min read`}
+              </span>
             </div>
 
-            <details className="mt-2 text-xs text-muted">
-              <summary className="cursor-pointer">Formatting reference</summary>
-              <ul className="mt-2 space-y-1 font-mono">
-                <li>
-                  {MOD}+B bold · +I italic · +E code · +K link · +S save draft · +Shift+P preview
-                </li>
-                <li>Enter continues a list, a numbered list, a checklist or a quote</li>
-                <li>Tab / Shift+Tab indents a list item</li>
-                <li>Paste a URL over selected text to link it</li>
-                <li>Paste or drop an image file to upload it — ![alt](url) is inserted</li>
-                <li>## Section · ### Subsection — become the table of contents</li>
-                <li>&gt; line — a pull quote, set large</li>
-                <li>==text== highlight · ~~text~~ strikethrough · `code`</li>
-                <li>- [ ] task — a checklist item</li>
-                <li>:::spoiler … ::: — hidden until the reader reveals it</li>
-                <li>:::trailer — the film&apos;s trailer, inline</li>
-                <li>:::still 2 — still #2 from the film</li>
-              </ul>
+            <div className="mt-3">
+              {tab === "write" && (
+                <RichEditor
+                  value={v.content}
+                  onChange={setContent}
+                  onTouched={markDirty}
+                  flushRef={flushBody}
+                  onSaveShortcut={() => void saveDraftNow()}
+                  uploadImage={uploadOne}
+                  media={media}
+                />
+              )}
+              {(tab === "markdown" || tab === "split") && (
+                <MarkdownEditor
+                  value={v.content}
+                  onChange={editSource}
+                  onSaveShortcut={() => void saveDraftNow()}
+                  onPreview={() => openTab("preview")}
+                  uploadImage={uploadOne}
+                  media={media}
+                  filmChosen={Boolean(chosen)}
+                  split={tab === "split"}
+                />
+              )}
+              {tab === "preview" && (
+                <div className="min-h-[50dvh] rounded-lg border border-line bg-background p-4 sm:p-6">
+                  <p className="text-sm text-muted">
+                    {chosen ? `${chosen.title}${chosen.year ? ` (${chosen.year})` : ""}` : "No film yet"}
+                    {rated && (
+                      <span className="text-accent"> · {(v.rating / 2).toFixed(1)} of 5 stars</span>
+                    )}
+                  </p>
+                  <h2 className="mt-1 text-balance text-2xl font-bold tracking-tight sm:text-3xl">
+                    {v.title.trim() || "Untitled"}
+                  </h2>
+                  {v.verdict.trim() && (
+                    <p className="mt-3 border-l-2 border-accent pl-3 text-lg font-semibold leading-snug">
+                      {v.verdict}
+                    </p>
+                  )}
+                  <div className="mt-6">
+                    {v.content.trim() ? <ReviewBody content={v.content} media={media} /> : emptyPreview}
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* ── Everything around the review ── */}
+        <aside
+          aria-label="Publishing"
+          className={`space-y-4 ${
+            tab === "split"
+              ? ""
+              : "lg:sticky lg:top-[calc(var(--cx-top,0px)+1rem)] lg:max-h-[calc(100dvh-var(--cx-top,0px)-2rem)] lg:overflow-y-auto"
+          }`}
+        >
+          <div className={`${panel} space-y-4`}>
+            <label className="block text-sm">
+              <span className="font-semibold">Your verdict in one line</span>
+              <textarea
+                rows={3}
+                maxLength={300}
+                value={v.verdict}
+                onChange={(e) => set("verdict", e.target.value.replace(/\n+/g, " "))}
+                placeholder="Bong draws class with architecture instead of dialogue."
+                className={`${input} resize-none`}
+              />
+              <span className="mt-1 block text-xs text-muted">
+                Optional. Shown large beside your score and in search results.
+              </span>
+            </label>
+
+            <fieldset>
+              <legend className="text-sm font-semibold">Spoilers</legend>
+              <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-lg border border-line p-0.5">
+                {SPOILERS.map((s) => (
+                  <label
+                    key={s.id}
+                    className="grid min-h-10 cursor-pointer place-items-center rounded text-sm text-muted transition-colors hover:text-foreground has-checked:bg-surface-raised has-checked:font-semibold has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-accent sm:min-h-8"
+                  >
+                    <input
+                      type="radio"
+                      name="spoilers"
+                      value={s.id}
+                      checked={v.spoilers === s.id}
+                      onChange={() => set("spoilers", s.id)}
+                      className="sr-only"
+                    />
+                    {s.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <details
+              open={detailsOpen}
+              onToggle={(e) => setDetailsOpen(e.currentTarget.open)}
+              className="border-t border-line pt-3 text-sm"
+            >
+              <summary className="cursor-pointer py-1 text-muted hover:text-foreground">
+                Teaser and web address
+              </summary>
+              <label className="mt-2 block">
+                <span className="text-muted">Teaser on cards and listings</span>
+                <textarea
+                  rows={3}
+                  maxLength={500}
+                  value={v.excerpt}
+                  onChange={(e) => set("excerpt", e.target.value)}
+                  className={input}
+                />
+              </label>
+              <label className="mt-3 block">
+                <span className="text-muted">Web address</span>
+                <input
+                  id="rv-slug"
+                  maxLength={120}
+                  value={v.slug}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    set("slug", e.target.value);
+                  }}
+                  aria-invalid={slugState === "taken" || slugState === "invalid"}
+                  className={`${input} font-mono ${
+                    slugState === "taken" || slugState === "invalid" ? "border-red-400/60" : ""
+                  }`}
+                />
+                <span className={`mt-1 block min-h-4 text-xs ${slugNote?.tone ?? "text-muted"}`}>
+                  {slugNote?.text ?? ""}
+                </span>
+              </label>
             </details>
-          </>
-        ) : tab === "preview" ? (
-          <div className="mt-4 rounded-lg border border-line bg-background p-5">
-            {v.content.trim() ? (
-              <ReviewBody content={v.content} media={media} />
-            ) : (
-              <p className="text-sm text-muted">Nothing to preview yet.</p>
+          </div>
+
+          <div className={`${panel} space-y-3`}>
+            <ol className="flex flex-wrap gap-x-4 gap-y-1 lg:grid lg:grid-cols-2">
+              {steps.map((s) => (
+                <li key={s.field}>
+                  <button
+                    type="button"
+                    onClick={() => jumpTo(s.field)}
+                    className={`flex min-h-9 items-center gap-2 text-sm lg:min-h-7 ${
+                      s.done ? "text-muted" : "font-semibold text-foreground"
+                    } hover:text-accent`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`grid h-4 w-4 place-items-center rounded-full border text-[10px] leading-none ${
+                        s.done ? "border-positive bg-positive text-black" : "border-muted"
+                      }`}
+                    >
+                      {s.done ? "✓" : ""}
+                    </span>
+                    {s.label}
+                    <span className="sr-only">{s.done ? " done" : " still to do"}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {counted > 0 && counted < MIN_REVIEW_WORDS && (
+              <p className="text-xs text-muted">
+                {MIN_REVIEW_WORDS - counted} more words and it can appear on the front page and in
+                search.
+              </p>
             )}
-            <p className="mt-6 border-t border-line pt-3 text-xs text-muted">
-              {chosen
-                ? `Trailers and stills are rendered with ${chosen.title}'s own media.`
-                : "Pick a film and trailers and stills will render with its real media."}
+            {error && (
+              <p role="alert" className="hidden text-sm text-red-400 lg:block">
+                {error}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={busy || !canPublish}
+              onClick={() => void save("PUBLISHED")}
+              className="hidden w-full rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50 lg:block"
+            >
+              {publishLabel}
+            </button>
+            {!canPublish && (
+              <Link href="/me/settings" className="block text-sm text-accent hover:opacity-80">
+                Add your writer biography before publishing →
+              </Link>
+            )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void (published ? save("DRAFT") : saveDraftNow())}
+                className="min-h-11 flex-1 rounded-lg border border-line px-3 text-sm font-semibold hover:border-accent-dim disabled:opacity-50 lg:min-h-9"
+              >
+                {published ? "Unpublish to draft" : "Save draft"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (dirty.current) storeLocally(current());
+                  dirty.current = false;
+                  setIsDirty(false);
+                  router.push(doneHref);
+                }}
+                className="min-h-11 rounded-lg px-3 text-sm text-muted hover:text-foreground lg:min-h-9"
+              >
+                Leave
+              </button>
+            </div>
+            <p className="hidden min-h-4 text-xs text-muted lg:block" aria-live="polite">
+              {saveLabel}
             </p>
           </div>
-        ) : null}
-      </fieldset>
+        </aside>
+      </div>
 
-      {error && (
-        <p role="alert" className="text-sm text-red-400">
-          {error}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={busy || !canPublish}
-          onClick={() => void save("PUBLISHED")}
-          className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50"
-        >
-          {busy ? "Saving…" : v.status === "PUBLISHED" ? "Save changes" : "Publish review"}
-        </button>
-        {!canPublish && (
-          <Link href="/me/settings" className="text-sm text-accent hover:opacity-80">
-            Add your writer biography before publishing →
-          </Link>
+      {/* ── Phones and tablets: what is left, and Publish, always in reach ── */}
+      <div className="cx-write-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-background/95 px-4 pt-2 backdrop-blur lg:hidden">
+        {error && (
+          <p role="alert" className="pb-2 text-sm text-red-400">
+            {error}
+          </p>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save("DRAFT")}
-          className="rounded-lg border border-line px-5 py-2.5 text-sm font-semibold hover:border-accent-dim disabled:opacity-50"
-        >
-          {v.status === "PUBLISHED" ? "Unpublish to draft" : "Save as draft"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            dirty.current = false;
-            setIsDirty(false);
-            router.push(doneHref);
-          }}
-          className="text-sm text-muted hover:text-foreground"
-        >
-          Cancel
-        </button>
+        <div className="mx-auto flex max-w-5xl items-center gap-3">
+          <div className="min-w-0 flex-1">
+            {next ? (
+              <button
+                type="button"
+                onClick={() => jumpTo(next.field)}
+                className="flex min-h-11 w-full flex-col items-start justify-center text-left"
+              >
+                <span className="flex gap-1" aria-hidden="true">
+                  {steps.map((s) => (
+                    <i
+                      key={s.field}
+                      className={`block h-1 w-6 rounded-full ${s.done ? "bg-positive" : "bg-line"}`}
+                    />
+                  ))}
+                </span>
+                <span className="mt-1.5 truncate text-sm">
+                  Next: <span className="font-semibold">{next.label}</span>
+                </span>
+              </button>
+            ) : (
+              <span className="block text-sm font-semibold">
+                {published ? "Published" : "Ready to publish"}
+              </span>
+            )}
+            {saveLabel && (
+              <span className="block truncate text-xs text-muted" aria-live="polite">
+                {saveLabel}
+              </span>
+            )}
+          </div>
+          {canPublish ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void save("PUBLISHED")}
+              className="min-h-11 shrink-0 rounded-lg bg-accent px-5 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              {publishLabel}
+            </button>
+          ) : (
+            // A greyed-out button would not say why, and the reason is far below.
+            <Link
+              href="/me/settings"
+              className="grid min-h-11 shrink-0 place-items-center rounded-lg border border-accent px-4 text-sm font-semibold text-accent"
+            >
+              Add a bio to publish
+            </Link>
+          )}
+        </div>
       </div>
     </form>
   );

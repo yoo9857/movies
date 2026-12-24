@@ -464,6 +464,48 @@ body {
   margin-top: 0.35rem;
 }
 
+/* ── The writing page ──
+   --cx-top is the height of whatever is pinned above the page. The site header
+   is 3.5rem from lg up; below that it is two rows, which over an open keyboard
+   leaves almost nothing to write in, so there it scrolls away instead. */
+@media (min-width: 1024px) {
+  body:has(header.fixed) .cx-writing {
+    --cx-top: 3.5rem;
+  }
+}
+@media (max-width: 1023px) {
+  body:has(.cx-writing) header.fixed {
+    position: absolute;
+  }
+}
+.cx-toolbar {
+  position: sticky;
+  top: var(--cx-top, 0px);
+  z-index: 20;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+@media (max-width: 639px) {
+  /* eight tools fit exactly, which looked like all of them */
+  .cx-toolbar {
+    padding-right: 2.5rem;
+    mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent);
+  }
+}
+/* the page wants air above a first heading; the box already has padding */
+.cx-richtext > :first-child {
+  margin-top: 0;
+}
+.cx-write-bar {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+@media (max-width: 1023px) {
+  /* room for the bar, so it never covers the footer's last line */
+  body:has(.cx-write-bar) {
+    padding-bottom: 5.5rem;
+  }
+}
+
 /* Slash command menu — anchored to the caret by slash-menu.tsx */
 .cx-slash-menu {
   width: 280px;

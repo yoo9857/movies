@@ -32,9 +32,9 @@ export default async function EditMyReviewPage(props: { params: Promise<{ id: st
   const movies = await editorSeedFilms(review.movieId);
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-bold tracking-tight">Edit review</h1>
-      <div className="mt-7">
+    <div>
+      <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Edit review</h1>
+      <div className="mt-4">
         <ReviewEditor
           canPublish={Boolean(user.bio?.trim())}
           reviewId={review.id}

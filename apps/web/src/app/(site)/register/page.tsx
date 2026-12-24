@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
 import { getCurrentUser } from "@/lib/auth";
+import { safeNext } from "@/lib/next-path";
 import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -15,12 +16,15 @@ export const metadata: Metadata = pageMetadata({
   noIndex: true,
 });
 
-export default async function RegisterPage() {
+export default async function RegisterPage(props: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const next = safeNext((await props.searchParams).next);
   const user = await getCurrentUser();
-  if (user) redirect("/");
+  if (user) redirect(next ?? "/");
   return (
     <div className="py-12">
-      <AuthForm mode="register" />
+      <AuthForm mode="register" next={next} />
     </div>
   );
 }

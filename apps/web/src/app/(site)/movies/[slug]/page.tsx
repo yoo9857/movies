@@ -430,7 +430,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link prefetch={false}
-                href={`/write`}
+                href={`/write?movie=${movie.id}`}
                 className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90"
               >
                 ✚ Write a review

@@ -5,10 +5,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const inputCls =
-  "mt-1 w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none focus:border-accent";
+  "mt-1 w-full rounded-lg border border-line bg-background px-3 py-2 text-base outline-none focus:border-accent sm:text-sm";
 
-export function AuthForm({ mode }: { mode: "login" | "register" }) {
+export function AuthForm({
+  mode,
+  next = null,
+}: {
+  mode: "login" | "register";
+  /** Already checked by `safeNext`: a path on this site. */
+  next?: string | null;
+}) {
   const router = useRouter();
+  const carry = next ? `?next=${encodeURIComponent(next)}` : "";
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +41,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         setError(detail ? `${detail.path}: ${detail.message}` : (data.error ?? "Request failed"));
         return;
       }
-      router.push(data.user?.role === "ADMIN" ? "/admin" : "/");
+      router.push(next ?? (data.user?.role === "ADMIN" ? "/admin" : "/"));
       router.refresh();
     } catch {
       setError("Network error — try again");
@@ -113,14 +121,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         {mode === "login" ? (
           <>
             New here?{" "}
-            <Link href="/register" className="text-accent hover:opacity-80">
+            <Link href={`/register${carry}`} className="text-accent hover:opacity-80">
               Create an account
             </Link>
           </>
         ) : (
           <>
             Already a member?{" "}
-            <Link href="/login" className="text-accent hover:opacity-80">
+            <Link href={`/login${carry}`} className="text-accent hover:opacity-80">
               Sign in
             </Link>
           </>

@@ -1,5 +1,6 @@
 import { prisma } from "@cinepixo/db";
 import type { PickerMovie } from "@/components/review/MoviePicker";
+import { posterUrl } from "@/lib/seo";
 
 /**
  * The films a review editor opens with.
@@ -16,7 +17,7 @@ import type { PickerMovie } from "@/components/review/MoviePicker";
  * cannot drift apart again.
  */
 
-const SEED = 40;
+const SEED = 12;
 
 const FILM_SELECT = {
   id: true,
@@ -24,6 +25,8 @@ const FILM_SELECT = {
   releaseDate: true,
   director: true,
   trailerKey: true,
+  image: true,
+  posterPath: true,
   images: {
     where: { kind: "backdrop" as const },
     orderBy: { sort: "asc" as const },
@@ -40,6 +43,8 @@ type FilmRow = {
   releaseDate: Date | null;
   director: string | null;
   trailerKey: string | null;
+  image: string | null;
+  posterPath: string | null;
   images: { path: string }[];
 };
 
@@ -50,18 +55,22 @@ const toPicker = (m: FilmRow): PickerMovie => ({
   director: m.director,
   trailerKey: m.trailerKey,
   stills: m.images.map((i) => i.path),
+  poster: m.image ?? posterUrl(m.posterPath, "w185") ?? null,
 });
 
 /**
- * Newest first, because on a library fed by import that is where anything worth
- * writing about has just arrived — and, when `includeId` names a film, that film,
+ * What people are watching now: released in the last four months, the most widely
+ * documented first. "Newest row" stopped meaning that on 2026-12-25, when one
+ * import added five thousand films and the list became Cyrillic silents — and, when `includeId` names a film, that film,
  * whether or not it is recent. An edit screen has to be able to name its own
  * subject without a request, and `/write?movie=…` has to be able to preselect one.
  */
 export async function editorSeedFilms(includeId?: string | null): Promise<PickerMovie[]> {
+  const now = Date.now();
   const [recent, pinned] = await Promise.all([
     prisma.movie.findMany({
-      orderBy: { createdAt: "desc" },
+      where: { releaseDate: { gte: new Date(now - 120 * 86_400_000), lte: new Date(now) } },
+      orderBy: [{ wikidataSitelinks: { sort: "desc", nulls: "last" } }, { releaseDate: "desc" }],
       take: SEED,
       select: FILM_SELECT,
     }),

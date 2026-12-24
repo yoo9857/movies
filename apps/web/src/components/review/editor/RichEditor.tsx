@@ -105,6 +105,8 @@ export function RichEditor({
   uploadImage,
   media,
   onReady,
+  flushRef,
+  onTouched,
 }: {
   /** The review body, as markdown. The single source of truth lives above. */
   value: string;
@@ -116,6 +118,15 @@ export function RichEditor({
   media: EditorMedia;
   /** Test seam: hands out the editor instance once it exists. */
   onReady?: (editor: Editor) => void;
+  /**
+   * Give this to have typing batched: turning the whole document back into
+   * markdown on every keystroke is what makes a long review lag on a phone.
+   * `onChange` then arrives shortly after the typing pauses, and a caller about
+   * to save must call the ref first — it returns the text as of now.
+   */
+  flushRef?: React.RefObject<(() => string | null) | null>;
+  /** Called at once on every edit, for "there is unsaved work" flags. */
+  onTouched?: () => void;
 }) {
   // What this component last knew the markdown to be — either because it
   // serialized it, or because it just loaded it. Distinguishes our own
@@ -123,6 +134,7 @@ export function RichEditor({
   // (draft restore, an edit on the Markdown tab), which must reload the doc.
   const lastMarkdown = useRef(value);
   const fileInput = useRef<HTMLInputElement>(null);
+  const pending = useRef<number | null>(null);
 
   // Read by the slash menu at open time, so a film picked after the editor
   // mounted still enables Trailer/Still without any re-wiring. Written from an
@@ -133,6 +145,15 @@ export function RichEditor({
     openUpload: () => {},
     insertStill: () => {},
   });
+
+  function emit(e: Editor) {
+    if (pending.current !== null) window.clearTimeout(pending.current);
+    pending.current = null;
+    if (e.isDestroyed) return;
+    const md = e.getMarkdown();
+    lastMarkdown.current = md;
+    onChange(md);
+  }
 
   const editor = useEditor(
     {
@@ -157,7 +178,7 @@ export function RichEditor({
       editorProps: {
         attributes: {
           class:
-            "prose-review cx-richtext min-h-[28rem] rounded-lg border border-line bg-background px-4 py-3 text-sm leading-relaxed outline-none focus:border-accent",
+            "prose-review cx-richtext min-h-[50dvh] rounded-lg border border-line bg-background px-4 py-4 text-base leading-relaxed sm:min-h-[30rem] outline-none focus:border-accent",
         },
         handlePaste: (_view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []).filter((f) =>
@@ -179,9 +200,16 @@ export function RichEditor({
         },
       },
       onUpdate({ editor }) {
-        const md = editor.getMarkdown();
-        lastMarkdown.current = md;
-        onChange(md);
+        onTouched?.();
+        if (!flushRef) {
+          emit(editor);
+          return;
+        }
+        if (pending.current !== null) window.clearTimeout(pending.current);
+        pending.current = window.setTimeout(() => emit(editor), 300);
+      },
+      onBlur({ editor }) {
+        if (pending.current !== null) emit(editor);
       },
     },
     // Recreated when the film changes so trailer/still previews follow it.
@@ -197,6 +225,25 @@ export function RichEditor({
     lastMarkdown.current = value;
     editor.commands.setContent(value, { contentType: "markdown", emitUpdate: false });
   }, [editor, value]);
+
+  useEffect(() => {
+    if (!flushRef) return;
+    flushRef.current = () => {
+      if (!editor || editor.isDestroyed) return null;
+      if (pending.current !== null) emit(editor);
+      return lastMarkdown.current;
+    };
+    return () => {
+      flushRef.current = null;
+    };
+  });
+
+  useEffect(
+    () => () => {
+      if (pending.current !== null) window.clearTimeout(pending.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (editor) onReady?.(editor);
@@ -236,28 +283,29 @@ export function RichEditor({
 
   const active = useEditorState({
     editor,
-    selector: (ctx) => ({
-      bold: ctx.editor?.isActive("bold") ?? false,
-      italic: ctx.editor?.isActive("italic") ?? false,
-      strike: ctx.editor?.isActive("strike") ?? false,
-      highlight: ctx.editor?.isActive("highlight") ?? false,
-      code: ctx.editor?.isActive("code") ?? false,
-      link: ctx.editor?.isActive("link") ?? false,
-      h2: ctx.editor?.isActive("heading", { level: 2 }) ?? false,
-      h3: ctx.editor?.isActive("heading", { level: 3 }) ?? false,
-      quote: ctx.editor?.isActive("blockquote") ?? false,
-      list: ctx.editor?.isActive("bulletList") ?? false,
-      ordered: ctx.editor?.isActive("orderedList") ?? false,
-      tasks: ctx.editor?.isActive("taskList") ?? false,
-      table: ctx.editor?.isActive("table") ?? false,
-      spoiler: ctx.editor?.isActive("spoiler") ?? false,
-      image: ctx.editor?.isActive("image") ?? false,
-      imageAlt: (ctx.editor?.getAttributes("image").alt as string | undefined) ?? "",
-      canUndo: ctx.editor?.can().undo() ?? false,
-      canRedo: ctx.editor?.can().redo() ?? false,
-      selectionKey: ctx.editor
-        ? `${ctx.editor.state.selection.from}-${ctx.editor.state.selection.to}`
-        : "",
+    // Choosing a film rebuilds the editor, and this runs once more against the
+    // one just destroyed, whose `can()` throws and took the whole page with it.
+    selector: ({ editor: e }) => (!e || e.isDestroyed ? null : {
+      bold: e.isActive("bold"),
+      italic: e.isActive("italic"),
+      strike: e.isActive("strike"),
+      highlight: e.isActive("highlight"),
+      code: e.isActive("code"),
+      link: e.isActive("link"),
+      h2: e.isActive("heading", { level: 2 }),
+      h3: e.isActive("heading", { level: 3 }),
+      quote: e.isActive("blockquote"),
+      list: e.isActive("bulletList"),
+      ordered: e.isActive("orderedList"),
+      tasks: e.isActive("taskList"),
+      table: e.isActive("table"),
+      spoiler: e.isActive("spoiler"),
+      image: e.isActive("image"),
+      imageAlt: (e.getAttributes("image").alt as string | undefined) ?? "",
+      hasSelection: !e.state.selection.empty,
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
+      selectionKey: `${e.state.selection.from}-${e.state.selection.to}`,
     }),
   });
 
@@ -281,40 +329,48 @@ export function RichEditor({
     editor.chain().focus().extendMarkRange("link").setLink({ href: clean }).run();
   }
 
+  // Ordered by how often a review needs them: a phone shows the first eight
+  // and scrolls for the rest.
   const groups: ToolAction[][] = [
-    [
-      { id: "undo", label: "Undo", hint: "⌘/Ctrl+Z", glyph: Glyphs.undo, disabled: !active?.canUndo,
-        run: () => editor?.chain().focus().undo().run() },
-      { id: "redo", label: "Redo", hint: "⌘/Ctrl+Shift+Z", glyph: Glyphs.redo, disabled: !active?.canRedo,
-        run: () => editor?.chain().focus().redo().run() },
-    ],
     [
       { id: "bold", label: "Bold", hint: "⌘/Ctrl+B", glyph: Glyphs.bold, active: active?.bold,
         run: () => editor?.chain().focus().toggleBold().run() },
       { id: "italic", label: "Italic", hint: "⌘/Ctrl+I", glyph: Glyphs.italic, active: active?.italic,
         run: () => editor?.chain().focus().toggleItalic().run() },
-      { id: "strike", label: "Strikethrough", hint: "⌘/Ctrl+Shift+S", glyph: Glyphs.strike, active: active?.strike,
-        run: () => editor?.chain().focus().toggleStrike().run() },
-      { id: "highlight", label: "Highlight", hint: "⌘/Ctrl+Shift+H", glyph: Glyphs.highlight, active: active?.highlight,
-        run: () => editor?.chain().focus().toggleHighlight().run() },
-      { id: "code", label: "Inline code", hint: "⌘/Ctrl+E", glyph: Glyphs.code, active: active?.code,
-        run: () => editor?.chain().focus().toggleCode().run() },
+      { id: "h2", label: "Section heading", hint: "becomes a contents entry", glyph: Glyphs.heading, active: active?.h2,
+        run: () => editor?.chain().focus().toggleHeading({ level: 2 }).run() },
+      { id: "quote", label: "Pull quote", hint: "set large as a section beat", glyph: Glyphs.quote, active: active?.quote,
+        run: () => editor?.chain().focus().toggleBlockquote().run() },
+      { id: "list", label: "Bullet list", hint: "Enter continues it", glyph: Glyphs.list, active: active?.list,
+        run: () => editor?.chain().focus().toggleBulletList().run() },
       { id: "link", label: "Link", hint: "select text, then link it", glyph: Glyphs.link, active: active?.link,
+        // The address box hangs off the selection; without one the press did nothing.
+        disabled: !active?.hasSelection && !active?.link,
         run: () => {
           if (!editor) return;
           if (editor.isActive("link")) applyLink("");
           else setLinkDraft((editor.getAttributes("link").href as string) ?? "");
         } },
+      { id: "upload", label: "Upload image", hint: "JPEG, PNG, WebP, AVIF or GIF up to 20 MB — or paste / drop one",
+        glyph: Glyphs.upload, run: () => fileInput.current?.click() },
+      { id: "spoiler", label: "Spoiler block", hint: "hidden until the reader reveals it", glyph: Glyphs.spoiler, active: active?.spoiler,
+        run: () => {
+          if (!editor) return;
+          if (editor.isActive("spoiler")) editor.chain().focus().lift("spoiler").run();
+          else editor.chain().focus().wrapIn("spoiler").run();
+        } },
     ],
     [
-      { id: "h2", label: "Section heading", hint: "becomes a contents entry", glyph: Glyphs.heading, active: active?.h2,
-        run: () => editor?.chain().focus().toggleHeading({ level: 2 }).run() },
+      { id: "trailer", label: "Trailer", hint: media.trailerKey ? "this film's trailer, inline" : "no trailer on file — pick a film",
+        glyph: Glyphs.play, disabled: !media.trailerKey,
+        run: () => editor?.chain().focus().insertContent({ type: "trailer" }).run() },
+      { id: "still", label: "Still", hint: media.stills.length ? `${media.stills.length} on file — each press inserts the next` : "no stills on file — pick a film",
+        glyph: Glyphs.image, disabled: media.stills.length === 0,
+        run: () => editor && insertStill(editor) },
+    ],
+    [
       { id: "h3", label: "Subheading", hint: "nested under the section above", glyph: Glyphs.subheading, active: active?.h3,
         run: () => editor?.chain().focus().toggleHeading({ level: 3 }).run() },
-      { id: "quote", label: "Pull quote", hint: "set large as a section beat", glyph: Glyphs.quote, active: active?.quote,
-        run: () => editor?.chain().focus().toggleBlockquote().run() },
-      { id: "list", label: "Bullet list", hint: "Enter continues it", glyph: Glyphs.list, active: active?.list,
-        run: () => editor?.chain().focus().toggleBulletList().run() },
       { id: "ordered", label: "Numbered list", hint: "1. 2. 3.", glyph: Glyphs.orderedList, active: active?.ordered,
         run: () => editor?.chain().focus().toggleOrderedList().run() },
       { id: "tasks", label: "Checklist", hint: "boxes to tick", glyph: Glyphs.task, active: active?.tasks,
@@ -325,20 +381,18 @@ export function RichEditor({
         run: () => editor?.chain().focus().setHorizontalRule().run() },
     ],
     [
-      { id: "spoiler", label: "Spoiler block", hint: "hidden until the reader reveals it", glyph: Glyphs.spoiler, active: active?.spoiler,
-        run: () => {
-          if (!editor) return;
-          if (editor.isActive("spoiler")) editor.chain().focus().lift("spoiler").run();
-          else editor.chain().focus().wrapIn("spoiler").run();
-        } },
-      { id: "trailer", label: "Trailer", hint: media.trailerKey ? "this film's trailer, inline" : "no trailer on file — pick a film",
-        glyph: Glyphs.play, disabled: !media.trailerKey,
-        run: () => editor?.chain().focus().insertContent({ type: "trailer" }).run() },
-      { id: "still", label: "Still", hint: media.stills.length ? `${media.stills.length} on file — each press inserts the next` : "no stills on file — pick a film",
-        glyph: Glyphs.image, disabled: media.stills.length === 0,
-        run: () => editor && insertStill(editor) },
-      { id: "upload", label: "Upload image", hint: "JPEG, PNG, WebP, AVIF or GIF up to 20 MB — or paste / drop one",
-        glyph: Glyphs.upload, run: () => fileInput.current?.click() },
+      { id: "highlight", label: "Highlight", hint: "⌘/Ctrl+Shift+H", glyph: Glyphs.highlight, active: active?.highlight,
+        run: () => editor?.chain().focus().toggleHighlight().run() },
+      { id: "strike", label: "Strikethrough", hint: "⌘/Ctrl+Shift+S", glyph: Glyphs.strike, active: active?.strike,
+        run: () => editor?.chain().focus().toggleStrike().run() },
+      { id: "code", label: "Inline code", hint: "⌘/Ctrl+E", glyph: Glyphs.code, active: active?.code,
+        run: () => editor?.chain().focus().toggleCode().run() },
+    ],
+    [
+      { id: "undo", label: "Undo", hint: "⌘/Ctrl+Z", glyph: Glyphs.undo, disabled: !active?.canUndo,
+        run: () => editor?.chain().focus().undo().run() },
+      { id: "redo", label: "Redo", hint: "⌘/Ctrl+Shift+Z", glyph: Glyphs.redo, disabled: !active?.canRedo,
+        run: () => editor?.chain().focus().redo().run() },
     ],
   ];
 
@@ -475,13 +529,13 @@ export function RichEditor({
           }
         >
           <div className={bubbleShell}>
-            <BubbleButton label="Add row below" glyph={<span className="text-xs font-semibold">+행</span>}
+            <BubbleButton label="Add row below" glyph={<span className="text-xs font-semibold">+ row</span>}
               onClick={() => editor.chain().focus().addRowAfter().run()} />
-            <BubbleButton label="Add column right" glyph={<span className="text-xs font-semibold">+열</span>}
+            <BubbleButton label="Add column right" glyph={<span className="text-xs font-semibold">+ col</span>}
               onClick={() => editor.chain().focus().addColumnAfter().run()} />
-            <BubbleButton label="Delete row" glyph={<span className="text-xs">−행</span>}
+            <BubbleButton label="Delete row" glyph={<span className="text-xs">− row</span>}
               onClick={() => editor.chain().focus().deleteRow().run()} />
-            <BubbleButton label="Delete column" glyph={<span className="text-xs">−열</span>}
+            <BubbleButton label="Delete column" glyph={<span className="text-xs">− col</span>}
               onClick={() => editor.chain().focus().deleteColumn().run()} />
             <span className="mx-0.5 h-4 w-px bg-line" aria-hidden />
             <button
@@ -490,7 +544,7 @@ export function RichEditor({
               onClick={() => editor.chain().focus().deleteTable().run()}
               className="rounded px-2 py-1 text-xs font-semibold text-red-400 hover:bg-surface"
             >
-              표 삭제
+              Delete table
             </button>
           </div>
         </BubbleMenu>
@@ -499,7 +553,7 @@ export function RichEditor({
       <div className="mt-3">
         <EditorContent editor={editor} />
       </div>
-      <p className="mt-2 text-xs text-muted">
+      <p className="mt-2 hidden text-xs text-muted sm:block">
         Tip: <kbd className="rounded border border-line px-1 font-mono">/</kbd> inserts blocks ·
         select text for the formatting bubble · paste or drop an image to upload it
       </p>

@@ -21,10 +21,13 @@ export const metadata: Metadata = pageMetadata({
 export default async function WritePage(props: {
   searchParams: Promise<{ movie?: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-
   const sp = await props.searchParams;
+  const user = await getCurrentUser();
+  if (!user) {
+    // Back here afterwards, with the film they had chosen.
+    const back = typeof sp.movie === "string" ? `/write?movie=${encodeURIComponent(sp.movie)}` : "/write";
+    redirect(`/login?next=${encodeURIComponent(back)}`);
+  }
 
   // Drafts already on the server. Autosave has been creating these all along and
   // nothing ever offered them back — so leaving this page meant the piece was
@@ -51,48 +54,46 @@ export default async function WritePage(props: {
   const preset = sp.movie && movies.some((m) => m.id === sp.movie) ? sp.movie : "";
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-bold tracking-tight">Write a review</h1>
-      <p className="mt-1.5 text-sm text-muted">
-        Publishing as {user.displayName ?? user.username}. Drafts save in this browser as you type,
-        and to your account once a film is chosen.{" "}
-        {movies.length === 0 && (
-          <Link href="/movies" className="text-accent hover:opacity-80">
-            The library is empty — an admin needs to import a film first.
-          </Link>
-        )}
-      </p>
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Write a review</h1>
+        <p className="text-sm text-muted">as {user.displayName ?? user.username}</p>
+      </div>
+      {movies.length === 0 && (
+        <Link href="/movies" className="text-sm text-accent hover:opacity-80">
+          The library is empty. An admin needs to import a film first.
+        </Link>
+      )}
 
       {drafts.length > 0 && (
-        <section className="mt-6 rounded-xl border border-line bg-surface px-5 py-4">
-          <h2 className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-            Pick up where you left off
-          </h2>
-          <ul className="mt-3 divide-y divide-line">
+        // One line until asked for: the page is for writing, and five rows of
+        // old drafts used to push the editor off a phone's first screen.
+        <details className="mt-3 rounded-lg border border-line bg-surface px-4 text-sm">
+          <summary className="cursor-pointer py-2.5 text-muted hover:text-foreground">
+            Continue a draft <span className="tabular-nums">({drafts.length})</span>
+          </summary>
+          <ul className="divide-y divide-line border-t border-line">
             {drafts.map((d) => (
               <li key={d.id}>
                 <Link
                   href={`/me/reviews/${d.id}/edit`}
-                  className="group flex items-baseline justify-between gap-4 py-2 text-sm"
+                  className="group flex min-h-11 items-center justify-between gap-4 py-2"
                 >
                   <span className="min-w-0 flex-1 truncate transition-colors group-hover:text-accent">
                     {d.title.trim() || "Untitled draft"}
                     <span className="text-muted"> · {d.movie.title}</span>
                   </span>
-                  <time
-                    dateTime={d.updatedAt.toISOString()}
-                    className="shrink-0 font-mono text-[11px] text-muted"
-                  >
+                  <time dateTime={d.updatedAt.toISOString()} className="shrink-0 text-xs text-muted">
                     {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
                   </time>
                 </Link>
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
-      <div className="mt-7">
+      <div className="mt-4">
         <ReviewEditor
           canPublish={Boolean(user.bio?.trim())}
           initial={

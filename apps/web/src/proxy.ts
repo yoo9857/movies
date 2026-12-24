@@ -43,7 +43,10 @@ export function proxy(request: NextRequest) {
   }
 
   if ((pathname.startsWith("/me") || pathname === "/write") && !hasCookie) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    // Back where they were going, the chosen film included.
+    const login = new URL("/login", request.url);
+    login.searchParams.set("next", pathname + request.nextUrl.search);
+    return NextResponse.redirect(login);
   }
 
   if (XSLT_DOCUMENT.test(pathname)) {
