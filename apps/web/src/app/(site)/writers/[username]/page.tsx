@@ -155,7 +155,8 @@ export default async function WriterPage(props: { params: Promise<{ username: st
             </p>
           )}
           <p className="mt-3 font-mono text-xs text-muted">
-            {writer._count.posts} feature{writer._count.posts === 1 ? "" : "s"} ·{" "}
+            {writer._count.posts > 0 &&
+              `${writer._count.posts} feature${writer._count.posts === 1 ? "" : "s"} · `}
             {writer._count.reviews} review{writer._count.reviews === 1 ? "" : "s"}
           </p>
         </div>

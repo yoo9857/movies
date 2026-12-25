@@ -39,6 +39,8 @@ import {
   topicEntityId,
   webPageNode,
 } from "@/lib/seo";
+import { mergeCast } from "@/lib/merge-cast";
+import { similarFilms } from "@/lib/similar-films";
 import { ratedByPeople } from "@/lib/house-voices";
 import { reviewIsIndexable } from "@/lib/review-index";
 
@@ -234,53 +236,14 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
     movie.imdbId && { label: "IMDb", href: `https://www.imdb.com/title/${movie.imdbId}/` },
   ].filter((s): s is { label: string; href: string } => Boolean(s));
 
-  // Similar: genre overlap, among films that have artwork, best-documented
-  // first. This used to take *any* forty rows of a 119k-film library and then
-  // look for overlap among them — so the rail was a handful of arbitrary
-  // imports, mostly without posters — and it passed only the TMDB path, which
-  // `Poster` has ignored since 2026-07-31, so even films with artwork rendered
-  // as blank house cards (reported 2026-11-30 on /movies/possible-love-2026).
-  //
-  // A film with no genre at all (that one: Wikidata lists none) falls back to
-  // films sharing its cast — the people are the one thing every row has.
-  const castIds = genres.length > 0 ? [] : movie.cast.flatMap((c) => (c.personId ? [c.personId] : []));
-  const similar =
-    genres.length > 0 || castIds.length > 0
-      ? (
-          await prisma.movie.findMany({
-            where: {
-              NOT: { id: movie.id },
-              image: { not: null },
-              ...(genres.length > 0
-                ? { genres: { hasSome: genres } }
-                : { cast: { some: { personId: { in: castIds } } } }),
-            },
-            orderBy: [{ wikidataSitelinks: { sort: "desc", nulls: "last" } }],
-            select: {
-              id: true,
-              slug: true,
-              title: true,
-              posterPath: true,
-              image: true,
-              director: true,
-              releaseDate: true,
-              genres: true,
-              _count: { select: { reviews: { where: { status: "PUBLISHED" } } } },
-            },
-            take: 40,
-          })
-        )
-          .map((m, rank) => ({
-            ...m,
-            rank,
-            overlap: m.genres.filter((g) => genres.includes(g)).length,
-          }))
-          .sort(
-            (a, b) =>
-              b.overlap - a.overlap || b._count.reviews - a._count.reviews || a.rank - b.rank,
-          )
-          .slice(0, 8)
-      : [];
+  const cast = mergeCast(movie.cast);
+  const similar = await similarFilms({
+    id: movie.id,
+    genres,
+    originalLanguage: movie.originalLanguage,
+    releaseDate: movie.releaseDate,
+    castIds: movie.cast.flatMap((c) => (c.personId ? [c.personId] : [])),
+  });
 
   const metaLine = [
     year,
@@ -357,7 +320,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
     movieNode(movie, {
       // personSlug points each credit at that person's page, so the graph
       // resolves one human across the site rather than one per film.
-      cast: movie.cast.map((c) => ({ ...c, personSlug: c.person?.slug })),
+      cast: cast.map((c) => ({ ...c, personSlug: c.person?.slug })),
       crew: movie.crew.map((c) => ({ ...c, personSlug: c.person?.slug })),
       companies,
       videos: movie.videos,
@@ -640,7 +603,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
 
       {/* ⑥ Cast rail */}
       <CastRail
-        cast={movie.cast.map((c) => ({
+        cast={cast.map((c) => ({
           id: c.id,
           name: c.name,
           character: c.character,

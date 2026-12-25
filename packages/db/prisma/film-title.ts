@@ -11,6 +11,14 @@ const ORDER = ["en", "mul", "en-gb", "en-us", "en-ca", "fr", "de", "es", "it", "
 /** "Le Lièvre (film, 2026)" is an article's name; the film is "Le Lièvre". */
 const withoutQualifier = (v: string) => v.replace(/\s*\([^()]*(film|movie|\b\d{4}\b)[^()]*\)\s*$/i, "").trim() || v;
 
+/**
+ * An English label is usually the plain title, but 130 films arrived as
+ * "The Pledge (film)" (2026-12-25). Only a bracket that says film or movie goes:
+ * "(500) Days of Summer" and a year in brackets may be the real name.
+ */
+export const filmTitle = (v: string) =>
+  v.replace(/\s*\([^()]*\b(film|movie)\b[^()]*\)\s*$/i, "").trim() || v;
+
 /** `labels` is "lang=title" joined by "@@", the shape the import query returns. */
 export function latinTitle(original: string | undefined, labels: string | undefined): string | null {
   const own = readable(original);

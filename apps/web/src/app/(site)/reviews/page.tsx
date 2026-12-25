@@ -87,7 +87,7 @@ export default async function ReviewsPage(props: {
     prisma.review.count({ where }),
     prisma.review.findMany({
       where,
-      orderBy: { publishedAt: "desc" },
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {

@@ -19,7 +19,7 @@
 import "./env";
 import { movieSlug } from "../../shared/src/index";
 import { prisma } from "../src/index";
-import { latinTitle, readable } from "./film-title";
+import { filmTitle, latinTitle, readable } from "./film-title";
 import romanised from "./romanised-titles.json";
 
 const ENDPOINT = "https://query.wikidata.org/sparql";
@@ -384,7 +384,7 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
     if (byQid.has(qid)) continue;
     byQid.set(qid, {
       qid,
-      title: title.slice(0, 300),
+      title: filmTitle(title).slice(0, 300),
       originalTitle: (b.original?.value ?? ROMANISED[qid]?.[1])?.slice(0, 300) ?? null,
       imdbId: b.imdb?.value ?? null,
       releaseDate: date,

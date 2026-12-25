@@ -58,13 +58,13 @@ export function FilmSpecCard({ film }: { film: FilmSpec }) {
         {film.originalTitle && film.originalTitle !== film.title && (
           <p className="font-mono text-[11px] text-muted">{film.originalTitle}</p>
         )}
-        <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+        <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           {rows.map(([k, v]) => (
-            <div key={k} className="flex gap-2">
-              <dt className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-muted sm:pt-1">
+            <div key={k} className="flex min-w-0 gap-2">
+              <dt className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-muted pt-1">
                 {k}
               </dt>
-              <dd className="min-w-0 truncate text-foreground/90">{v}</dd>
+              <dd className="min-w-0 text-foreground/90 sm:truncate">{v}</dd>
             </div>
           ))}
         </dl>

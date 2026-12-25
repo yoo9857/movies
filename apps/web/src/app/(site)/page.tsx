@@ -67,6 +67,9 @@ const libraryRail = unstable_cache(
     prisma.movie.findMany({
       where: {
         image: { not: null },
+        // Known in a few languages: the newest release was a dub with one article,
+        // third on the front page as if it were a new film (2026-12-25).
+        wikidataSitelinks: { gte: 8 },
         releaseDate: { lte: new Date(), gte: new Date(Date.now() - 2 * 365 * 86_400_000) },
       },
       orderBy: [{ releaseDate: "desc" }, { wikidataSitelinks: "desc" }],
@@ -82,7 +85,7 @@ const libraryRail = unstable_cache(
         reviews: { where: { status: "PUBLISHED" }, select: { rating: true } },
       },
     }),
-  ["home-library-rail-released"],
+  ["home-library-rail-known"],
   { revalidate: 300 },
 );
 
@@ -109,7 +112,7 @@ const topRatedRail = unstable_cache(
         avg: g._avg.rating ?? 0,
         weighted: (g._avg.rating ?? 0) * (g._count._all / (g._count._all + 2)),
       }))
-      .sort((a, b) => b.weighted - a.weighted)
+      .sort((a, b) => b.weighted - a.weighted || a.movieId.localeCompare(b.movieId))
       .slice(0, 10);
     if (ranked.length === 0) return [];
     const movies = await prisma.movie.findMany({
@@ -185,7 +188,9 @@ export default async function HomePage() {
   const [published, newestPosts, evergreenPosts, shelf, topRated, critics, counts, pairs] = await Promise.all([
     prisma.review.findMany({
       where: { status: "PUBLISHED" },
-      orderBy: { publishedAt: "desc" },
+      // The id settles pieces published in one batch, which share a timestamp:
+      // without it the featured review changed from one load to the next.
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       // Over-read, because one-line notes are dropped below.
       take: 24,
       select: { ...reviewSelect, content: true },
@@ -403,7 +408,7 @@ export default async function HomePage() {
               const n = m.reviews.length;
               const avgR = n > 0 ? m.reviews.reduce((s, r) => s + r.rating, 0) / n : null;
               return (
-                <Link key={m.id} href={`/movies/${m.slug}`} className="group w-40">
+                <Link prefetch={false} key={m.id} href={`/movies/${m.slug}`} className="group w-40">
                   <Poster
                     path={m.posterPath}
                     image={m.image}
@@ -440,6 +445,7 @@ export default async function HomePage() {
         >
           {railReviews.map((r, i) => (
               <Link
+                prefetch={false}
                 key={r.slug}
                 href={`/reviews/${r.slug}`}
                 className={`group relative overflow-hidden rounded-xl border border-line ${
@@ -558,7 +564,7 @@ export default async function HomePage() {
           }
         >
           {topRated.map((m, i) => (
-              <Link key={m.id} href={`/movies/${m.slug}`} className="group relative w-44 pl-10">
+              <Link prefetch={false} key={m.id} href={`/movies/${m.slug}`} className="group relative w-44 pl-10">
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -left-2 bottom-4 z-0 select-none text-[7rem] font-black leading-none tracking-tighter text-transparent"
@@ -600,6 +606,7 @@ export default async function HomePage() {
           <div className="mt-4 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-line py-5">
             {critics.map((c) => (
               <Link
+                prefetch={false}
                 key={c.slug}
                 href={`/critics/${c.slug}`}
                 className="text-xl font-semibold tracking-tight text-foreground/85 transition-colors hover:text-accent sm:text-2xl"
@@ -644,7 +651,9 @@ export default async function HomePage() {
               { k: "Members", v: memberCount },
             ].map((s) => (
               <div key={s.k}>
-                <dd className="text-2xl font-bold text-accent tabular-nums">{s.v}</dd>
+                <dd className="text-2xl font-bold text-accent tabular-nums">
+                  {s.v.toLocaleString("en-US")}
+                </dd>
                 <dt className="text-[11px] uppercase tracking-wide text-muted">{s.k}</dt>
               </div>
             ))}

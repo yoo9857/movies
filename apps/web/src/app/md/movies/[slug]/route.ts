@@ -4,6 +4,7 @@
 // deliberately outside /api/ so robots.txt does not disallow it.
 import { prisma } from "@cinepixo/db";
 import { markdownResponse, movieToMarkdown, notFoundMarkdown } from "@/lib/markdown-export";
+import { mergeCast } from "@/lib/merge-cast";
 import { absUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function GET(
   return markdownResponse(
     movieToMarkdown({
       ...movie,
-      cast: movie.cast.map((c) => ({ ...c, personSlug: c.person?.slug })),
+      cast: mergeCast(movie.cast).map((c) => ({ ...c, personSlug: c.person?.slug })),
       crew: movie.crew.map((c) => ({ ...c, personSlug: c.person?.slug })),
       topics: movie.topics.map((mt) => ({ ...mt.topic, note: mt.note })),
     }),

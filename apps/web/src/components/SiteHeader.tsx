@@ -30,10 +30,10 @@ export async function SiteHeader() {
             {/* The mark is an emblem here — its own knockout type is far too
                 small to read at this size, so the wordmark carries the name. */}
             <Image
-              src="/logo.png"
+              src="/logo-160.png"
               alt=""
-              width={64}
-              height={64}
+              width={160}
+              height={160}
               priority
               className="h-7 w-7 object-contain"
             />

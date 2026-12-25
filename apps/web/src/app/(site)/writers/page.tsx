@@ -139,7 +139,8 @@ export default async function WritersPage() {
                   </span>
                 )}
                 <span className="mt-2 block font-mono text-[11px] text-muted">
-                  {writer._count.posts} feature{writer._count.posts === 1 ? "" : "s"} ·{" "}
+                  {writer._count.posts > 0 &&
+                    `${writer._count.posts} feature${writer._count.posts === 1 ? "" : "s"} · `}
                   {writer._count.reviews} review{writer._count.reviews === 1 ? "" : "s"}
                 </span>
               </span>

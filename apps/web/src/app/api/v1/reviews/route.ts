@@ -15,7 +15,7 @@ export const GET = handle(async (request: Request) => {
     prisma.review.count({ where }),
     prisma.review.findMany({
       where,
-      orderBy: { publishedAt: "desc" },
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: {
