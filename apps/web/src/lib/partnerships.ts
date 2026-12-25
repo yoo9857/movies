@@ -93,6 +93,72 @@ export async function partnerships(craft: CraftKey, decade: number | null, limit
   });
 }
 
+/**
+ * The front page's four, one per craft. Chosen by hand: ranked by film count
+ * the list opens on names few visitors know. Only the pairing is chosen — the
+ * counts, years and films all come from the credits.
+ */
+export const FEATURED: readonly { craft: CraftKey; director: string; partner: string }[] = [
+  { craft: "cinematography", director: "ingmar-bergman", partner: "sven-nykvist" },
+  { craft: "editing", director: "martin-scorsese", partner: "thelma-schoonmaker" },
+  { craft: "music", director: "hayao-miyazaki", partner: "joe-hisaishi" },
+  { craft: "writing", director: "billy-wilder", partner: "i-a-l-diamond" },
+];
+
+export interface FeaturedPartnership {
+  craft: CraftKey;
+  director: { slug: string; name: string };
+  partner: { slug: string; name: string };
+  count: number;
+  first: number | null;
+  last: number | null;
+  /** The three most widely documented films, oldest first. */
+  films: FilmRef[];
+}
+
+/** FEATURED with its evidence. A pair the records hold under three films for is dropped. */
+export async function featuredPartnerships(): Promise<FeaturedPartnership[]> {
+  const rows = await Promise.all(
+    FEATURED.map(async ({ craft, director, partner }) => {
+      const [d, p, films] = await Promise.all([
+        prisma.person.findUnique({ where: { slug: director }, select: { slug: true, name: true } }),
+        prisma.person.findUnique({ where: { slug: partner }, select: { slug: true, name: true } }),
+        prisma.movie.findMany({
+          where: {
+            releaseDate: { not: null },
+            AND: [
+              { crew: { some: { job: "Director", person: { slug: director } } } },
+              { crew: { some: { job: CRAFTS[craft].job, person: { slug: partner } } } },
+            ],
+          },
+          orderBy: { releaseDate: "asc" },
+          select: { slug: true, title: true, releaseDate: true, wikidataSitelinks: true },
+        }),
+      ]);
+      if (!d || !p || films.length < 3) return null;
+      const year = (f: (typeof films)[number]) => f.releaseDate?.getUTCFullYear() ?? null;
+      const known = new Set(
+        [...films]
+          .sort((a, b) => (b.wikidataSitelinks ?? 0) - (a.wikidataSitelinks ?? 0))
+          .slice(0, 3)
+          .map((f) => f.slug),
+      );
+      return {
+        craft,
+        director: d,
+        partner: p,
+        count: films.length,
+        first: year(films[0]),
+        last: year(films[films.length - 1]),
+        films: films
+          .filter((f) => known.has(f.slug))
+          .map((f) => ({ slug: f.slug, title: f.title, year: year(f) })),
+      };
+    }),
+  );
+  return rows.filter((r) => r !== null);
+}
+
 export interface PersonHit {
   id: string;
   slug: string;

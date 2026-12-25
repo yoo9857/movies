@@ -9,9 +9,11 @@ import { BillboardMedia } from "@/components/BillboardMedia";
 import { JsonLd } from "@/components/JsonLd";
 import { Poster } from "@/components/Poster";
 import { Rail } from "@/components/Rail";
+import { PartnershipsBand } from "@/components/PartnershipsBand";
 import { PostRow } from "@/components/blog/PostRow";
 import { StarRating } from "@/components/StarRating";
 import { NOT_ARCHIVED } from "@/lib/news-archive";
+import { featuredPartnerships } from "@/lib/partnerships";
 import { reviewIsIndexable } from "@/lib/review-index";
 import {
   blogNode,
@@ -124,6 +126,11 @@ const topRatedRail = unstable_cache(
   { revalidate: 300 },
 );
 
+/** Changes only when a credits import runs, so a day is fresh enough. */
+const partnershipsBand = unstable_cache(featuredPartnerships, ["home-featured-partnerships"], {
+  revalidate: 86_400,
+});
+
 const siteCounts = unstable_cache(
   () =>
     Promise.all([
@@ -175,7 +182,7 @@ const postSelect = {
 const STALE_NEWS_DAYS = 30;
 
 export default async function HomePage() {
-  const [published, newestPosts, evergreenPosts, shelf, topRated, critics, counts] = await Promise.all([
+  const [published, newestPosts, evergreenPosts, shelf, topRated, critics, counts, pairs] = await Promise.all([
     prisma.review.findMany({
       where: { status: "PUBLISHED" },
       orderBy: { publishedAt: "desc" },
@@ -200,6 +207,7 @@ export default async function HomePage() {
     topRatedRail(),
     prisma.critic.findMany({ orderBy: { name: "asc" }, take: 12 }),
     siteCounts(),
+    partnershipsBand(),
   ]);
 
   // A note is published and linked, but the front page leads with criticism.
@@ -506,6 +514,9 @@ export default async function HomePage() {
           </Link>
         </section>
       )}
+
+      {/* ── Who makes films together — the credits tools' way in ── */}
+      {pairs.length > 0 && <PartnershipsBand pairs={pairs} />}
 
       {/* ── ⑤ Off Camera — the writing that isn't scored ──
             Between the editorial spread and the rankings, which is where it

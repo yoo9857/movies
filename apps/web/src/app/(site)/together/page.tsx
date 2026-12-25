@@ -27,7 +27,8 @@ const TRAIL: Crumb[] = [{ name: "Together" }];
 /** One click each, for a reader who does not have two names in mind. */
 const EXAMPLES: [string, string, string][] = [
   ["martin-scorsese", "robert-de-niro", "Scorsese & De Niro"],
-  ["steven-spielberg", "john-williams", "Spielberg & John Williams"],
+  // "-2" is the composer; the bare slug is another John Williams.
+  ["steven-spielberg", "john-williams-2", "Spielberg & John Williams"],
   ["bong-joon-ho", "song-kang-ho", "Bong Joon-ho & Song Kang-ho"],
   ["christopher-nolan", "hans-zimmer", "Nolan & Hans Zimmer"],
   ["hayao-miyazaki", "joe-hisaishi", "Miyazaki & Joe Hisaishi"],

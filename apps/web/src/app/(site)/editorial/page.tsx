@@ -88,7 +88,9 @@ export default function EditorialPage() {
           remain visible.
         </p>
         <p className="mt-4 font-mono text-xs text-muted">
-          Last revised <time dateTime={UPDATED}>August 22, 2026</time>
+          Last revised <time dateTime={UPDATED}>
+            {new Date(UPDATED).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })}
+          </time>
         </p>
       </header>
 
