@@ -181,6 +181,8 @@ const postSelect = {
   author: { select: { username: true, displayName: true } },
 } as const;
 
+const ageOf = (d: Date | null | undefined) => (d ? Date.now() - new Date(d).getTime() : Infinity);
+
 /** After this long without a new post, the front page stops leading with news. */
 const STALE_NEWS_DAYS = 30;
 
@@ -238,9 +240,7 @@ export default async function HomePage() {
     ) ?? null;
   // A news shelf whose newest item is two months old tells a visitor the site
   // stopped. When the news has gone quiet, lead with the pieces that keep.
-  const newsAge = newestPosts[0]?.publishedAt
-    ? Date.now() - new Date(newestPosts[0].publishedAt).getTime()
-    : Infinity;
+  const newsAge = ageOf(newestPosts[0]?.publishedAt);
   const posts =
     newsAge > STALE_NEWS_DAYS * 86_400_000 && evergreenPosts.length > 0 ? evergreenPosts : newestPosts;
   const railReviews = latest.filter((r) => r !== billboard && r !== lead).slice(0, 10);

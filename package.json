@@ -32,6 +32,7 @@
     "db:write-posts": "npm run write-posts -w @cinepixo/db --",
     "db:revise-reviews": "npm run revise-reviews -w @cinepixo/db --",
     "db:revise-posts": "npm run revise-posts -w @cinepixo/db --",
+    "db:tag-genres": "npm run tag-genres -w @cinepixo/db --",
     "db:import-sitelinks": "npm run import-wikidata-sitelinks -w @cinepixo/db --",
     "db:person-fame": "npm run person-fame -w @cinepixo/db --",
     "db:person-notes": "npm run person-notes -w @cinepixo/db --",

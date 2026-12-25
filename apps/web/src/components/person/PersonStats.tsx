@@ -5,10 +5,9 @@ import Link from "next/link";
  * How this site's readers actually rate the work — the part no encyclopedia has.
  *
  * A career average alone hides the shape of a career, so each film gets a bar
- * against the same scale and the extremes are named. Films nobody here has
- * written about are listed rather than dropped: the gap in the record is
- * information too, and quietly omitting them would make the average look more
- * authoritative than it is.
+ * against the same scale and the extremes are named. The films nobody here has
+ * written about are counted, not listed: the filmography below names them all,
+ * and Christian Bale's page opened with 42 rows reading "unreviewed".
  */
 
 export interface RatedFilm {
@@ -28,6 +27,8 @@ export function PersonStats({ films }: { films: RatedFilm[] }) {
   const best = rated.reduce((a, b) => ((b.average as number) > (a.average as number) ? b : a));
   const worst = rated.reduce((a, b) => ((b.average as number) < (a.average as number) ? b : a));
   const unrated = films.length - rated.length;
+  // One film is its own average, best and worst; a chart of it says nothing more.
+  const compared = rated.length > 1;
 
   return (
     <section>
@@ -47,7 +48,7 @@ export function PersonStats({ films }: { films: RatedFilm[] }) {
         </div>
         <div className="min-w-0">
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-            Best received
+            {compared ? "Best received" : "Reviewed"}
           </p>
           <Link
             href={`/movies/${best.slug}`}
@@ -78,11 +79,11 @@ export function PersonStats({ films }: { films: RatedFilm[] }) {
       </div>
 
       {/* One bar per film, oldest first, so the row reads as a career. */}
-      <div className="mt-5 space-y-1.5">
-        {[...films]
+      {compared && <div className="mt-5 space-y-1.5">
+        {[...rated]
           .sort((a, b) => (a.year ?? 0) - (b.year ?? 0))
           .map((f) => {
-            const stars = f.average != null ? toStarScale(f.average) : null;
+            const stars = toStarScale(f.average as number);
             return (
               <Link
                 key={f.slug}
@@ -93,28 +94,21 @@ export function PersonStats({ films }: { films: RatedFilm[] }) {
                   {f.year ?? "—"}
                 </span>
                 <span className="relative h-5 overflow-hidden rounded bg-surface-raised">
-                  {stars != null ? (
-                    <span
-                      className="absolute inset-y-0 left-0 rounded bg-accent/70 transition-colors group-hover:bg-accent"
-                      style={{ width: `${(stars / 5) * 100}%` }}
-                    />
-                  ) : null}
                   <span
-                    className={`absolute inset-y-0 left-2 flex items-center truncate pr-2 text-xs ${
-                      stars != null ? "text-black/85 font-medium" : "text-muted"
-                    }`}
-                  >
+                    className="absolute inset-y-0 left-0 rounded bg-accent/70 transition-colors group-hover:bg-accent"
+                    style={{ width: `${(stars / 5) * 100}%` }}
+                  />
+                  <span className="absolute inset-y-0 left-2 flex items-center truncate pr-2 text-xs font-medium text-black/85">
                     {f.title}
-                    {stars == null && " — unreviewed"}
                   </span>
                 </span>
                 <span className="text-right font-mono text-[11px] tabular-nums text-muted">
-                  {stars != null ? stars.toFixed(1) : "—"}
+                  {stars.toFixed(1)}
                 </span>
               </Link>
             );
           })}
-      </div>
+      </div>}
 
       {unrated > 0 && (
         <p className="mt-3 text-xs text-muted">

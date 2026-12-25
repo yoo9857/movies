@@ -19,6 +19,7 @@
 import "./env";
 import { movieSlug } from "../../shared/src/index";
 import { prisma } from "../src/index";
+import { genresOf } from "./film-genres";
 import { filmTitle, latinTitle, readable } from "./film-title";
 import romanised from "./romanised-titles.json";
 
@@ -176,78 +177,6 @@ function isScheduled(types: string, date: Date): boolean {
   return !onlyProject || !(date.getUTCMonth() === 0 && date.getUTCDate() === 1);
 }
 
-/**
- * Wikidata's genres are free-form ("buddy film", "film based on literature",
- * "chanbara"), and there are thousands of them. Dropped into Movie.genres they
- * would turn the library's genre filter — and its indexable /movies?genre= URLs
- * — into a list nobody can use.
- *
- * So they are mapped onto the same nineteen the film database uses, which is what
- * the existing rows carry and what the filter UI expects. A genre with no mapping
- * is discarded rather than invented: better a film with two genres than a filter
- * with two thousand.
- */
-const CANONICAL = new Set([
-  "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary", "Drama",
-  "Family", "Fantasy", "History", "Horror", "Music", "Mystery", "Romance",
-  "Science Fiction", "TV Movie", "Thriller", "War", "Western",
-]);
-
-const ALIASES: Record<string, string> = {
-  "science fiction": "Science Fiction",
-  "sci fi": "Science Fiction",
-  "romantic comedy": "Romance",
-  "romantic drama": "Romance",
-  "historical drama": "History",
-  "historical": "History",
-  "biographical": "History",
-  "biographical drama": "History",
-  "docufiction": "Documentary",
-  "documentary": "Documentary",
-  "war": "War",
-  "spy": "Thriller",
-  "psychological thriller": "Thriller",
-  "crime": "Crime",
-  "crime thriller": "Crime",
-  "gangster": "Crime",
-  "film noir": "Crime",
-  "neo noir": "Crime",
-  "musical": "Music",
-  "animated": "Animation",
-  "anime": "Animation",
-  "black comedy": "Comedy",
-  "comedy drama": "Comedy",
-  "satire": "Comedy",
-  "slasher": "Horror",
-  "supernatural horror": "Horror",
-  "martial arts": "Action",
-  "superhero": "Action",
-  "spaghetti western": "Western",
-  "children s": "Family",
-  "coming of age": "Drama",
-  "melodrama": "Drama",
-  "epic": "Adventure",
-  "swashbuckler": "Adventure",
-  "fantasy": "Fantasy",
-  "detective": "Mystery",
-  "whodunit": "Mystery",
-};
-
-/** "science fiction film" → "Science Fiction"; unmappable → null. */
-function canonicalGenre(raw: string): string | null {
-  const bare = raw
-    .toLowerCase()
-    .replace(/\bfilms?\b/g, " ")
-    .replace(/\bmovies?\b/g, " ")
-    .replace(/[^a-z ]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!bare) return null;
-  const titled = bare.replace(/\b[a-z]/g, (c) => c.toUpperCase());
-  if (CANONICAL.has(titled)) return titled;
-  return ALIASES[bare] ?? null;
-}
-
 interface Row {
   qid: string;
   title: string;
@@ -368,14 +297,7 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
         // shows a handful, so store a handful.
         .slice(0, 6);
 
-    const genres = [
-      ...new Set(
-        (b.genres?.value ?? "")
-          .split(";")
-          .map((g) => canonicalGenre(g.trim()))
-          .filter((g): g is string => g !== null),
-      ),
-    ].slice(0, 5);
+    const genres = genresOf((b.genres?.value ?? "").split(";"), (b.types?.value ?? "").split("; "));
 
     // Minutes, and only if it is a plausible running time — Wikidata holds the
     // occasional 0 or 6000, and the Movie CHECK constraint rejects both.

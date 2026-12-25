@@ -7,7 +7,7 @@
 // the typed text until then (resolved on the server to the best match). Built
 // after the first reader to try the page typed "ma" and "a" and got "no one
 // matches", with no way to find out who was there.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 interface Hit {
   slug: string;
@@ -47,14 +47,12 @@ export function PersonPicker({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
+  const listId = useId();
 
   useEffect(() => {
     if (picked) return;
     const q = text.trim();
-    if (q.length < 2) {
-      setHits([]);
-      return;
-    }
+    if (q.length < 2) return;
     const id = ++seq.current;
     const t = setTimeout(async () => {
       try {
@@ -86,10 +84,16 @@ export function PersonPicker({
         value={text}
         autoComplete="off"
         placeholder={placeholder}
+        role="combobox"
+        aria-controls={listId}
         aria-autocomplete="list"
         aria-expanded={open && hits.length > 0}
         onChange={(e) => {
           setText(e.target.value);
+          if (e.target.value.trim().length < 2) {
+            seq.current += 1; // an answer still on its way is for longer text
+            setHits([]);
+          }
           setValue(e.target.value.trim());
           setPicked(false);
           setOpen(true);
@@ -114,6 +118,7 @@ export function PersonPicker({
       <input type="hidden" name={name} value={value} />
       {open && hits.length > 0 && (
         <ul
+          id={listId}
           role="listbox"
           className="absolute top-full z-20 mt-1 w-72 overflow-hidden rounded-lg border border-line bg-background shadow-xl"
         >

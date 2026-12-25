@@ -681,9 +681,7 @@ export default async function PersonPage(props: { params: Promise<{ slug: string
                           {f.reviewCount} review{f.reviewCount === 1 ? "" : "s"}
                         </span>
                       </>
-                    ) : (
-                      <span className="font-mono text-[11px] text-muted">unreviewed</span>
-                    )}
+                    ) : null}
                   </span>
                 </Link>
               ))}
