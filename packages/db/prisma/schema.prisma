@@ -580,3 +580,16 @@ model PostMovie {
   @@index([movieId])
   @@index([postId, sort])
 }
+
+/// A film taken out of the library: its row and everything it owns, as JSON.
+/// The bulk import brought in films Wikidata classes as pornography. A flag on
+/// Movie would have to be remembered by every query; a row that is not there
+/// cannot be shown. `npm run db:withhold-films -- --restore=<slug>` undoes it.
+model WithheldFilm {
+  wikidataId String   @id
+  slug       String   @unique
+  title      String
+  reason     String
+  data       Json
+  withheldAt DateTime @default(now()) @db.Timestamptz(3)
+}

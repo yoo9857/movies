@@ -30,6 +30,7 @@
     "write-posts": "tsx prisma/write-posts.ts",
     "revise-reviews": "tsx prisma/revise-reviews.ts",
     "revise-posts": "tsx prisma/revise-posts.ts",
+    "withhold-films": "tsx prisma/withhold-films.ts",
     "tag-genres": "tsx prisma/tag-genres.ts",
     "import-wikidata-sitelinks": "tsx prisma/import-wikidata-sitelinks.ts",
     "person-fame": "tsx prisma/compute-person-fame.ts",

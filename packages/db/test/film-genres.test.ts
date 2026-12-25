@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { genresOf } from "../prisma/film-genres";
+import { genresOf, isPornographic } from "../prisma/film-genres";
 
 describe("genresOf", () => {
   it("knows an animated film by its type", () => {
@@ -19,6 +19,12 @@ describe("genresOf", () => {
 
   it("drops what it does not know, object properties included", () => {
     expect(genresOf(["silent film", "independent film", "constructor", "toString", ""])).toEqual([]);
+  });
+
+  it("tells pornography from films that are merely erotic", () => {
+    expect(isPornographic(["drama film", " gay pornographic film"])).toBe(true);
+    expect(isPornographic(["hentai"])).toBe(true);
+    expect(isPornographic(["erotic film", "pink film", "pornochanchada", "LGBTQ-related film"])).toBe(false);
   });
 
   it("keeps five at most", () => {

@@ -19,7 +19,7 @@
 import "./env";
 import { movieSlug } from "../../shared/src/index";
 import { prisma } from "../src/index";
-import { genresOf } from "./film-genres";
+import { genresOf, isPornographic } from "./film-genres";
 import { filmTitle, latinTitle, readable } from "./film-title";
 import romanised from "./romanised-titles.json";
 
@@ -279,6 +279,7 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
     // grouping on the raw date returned Pulp Fiction three times.
     const iso = b.first?.value;
     if (!qid || !/^Q[1-9][0-9]*$/.test(qid) || !iso) continue;
+    if (isPornographic((b.genres?.value ?? "").split(";"))) continue;
     const title = b.title?.value ?? readable(b.titleAny?.value) ?? latinTitle(b.original?.value, b.labels?.value) ?? ROMANISED[qid]?.[0];
     if (!title) {
       untitled.push(qid);
@@ -453,7 +454,11 @@ async function main() {
   const existing = await prisma.movie.findMany({
     select: { slug: true, wikidataId: true, imdbId: true, title: true, director: true, releaseDate: true },
   });
-  const knownQids = new Set(existing.map((m) => m.wikidataId).filter((q): q is string => !!q));
+  // Withheld films count as known, or the next run would bring them back.
+  const withheld = await prisma.withheldFilm.findMany({ select: { slug: true, wikidataId: true } });
+  const knownQids = new Set(
+    [...existing, ...withheld].map((m) => m.wikidataId).filter((q): q is string => !!q),
+  );
   // Wikidata sometimes holds one film under two items (Maatrubhumi, 2026), and
   // the second arrived here as "…-2026-2". The shared IMDb id gives it away.
   const knownImdb = new Set(existing.map((m) => m.imdbId).filter((id): id is string => !!id));
@@ -466,7 +471,7 @@ async function main() {
   const knownFilms = new Set(
     existing.flatMap((m) => [identity(m.title, m.director, m.releaseDate), identity(m.title, null, m.releaseDate)]),
   );
-  const mint = slugMinter(new Set(existing.map((m) => m.slug)));
+  const mint = slugMinter(new Set([...existing, ...withheld].map((m) => m.slug)));
   console.log(`Already here: ${existing.length} films (${knownQids.size} with a QID)\n`);
 
   let fetched = 0;

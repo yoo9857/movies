@@ -9,41 +9,21 @@
 import "./env";
 import { prisma } from "../src/index";
 import { ANIMATED_TYPES, genresOf } from "./film-genres";
+import { askQlever } from "./qlever";
 
 const DRY = process.argv.includes("--dry");
 const values = (qids: readonly string[]) => qids.map((q) => `wd:${q}`).join(" ");
 
-async function ask(query: string): Promise<string[][]> {
-  const res = await fetch("https://qlever.dev/api/wikidata", {
-    method: "POST",
-    headers: {
-      Accept: "text/tab-separated-values",
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "CinePixo/0.1 (https://cinepixo.com) node-fetch",
-    },
-    body: new URLSearchParams({
-      query: `PREFIX wd: <http://www.wikidata.org/entity/>
-PREFIX wdt: <http://www.wikidata.org/prop/direct/>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-${query}`,
-    }),
-    signal: AbortSignal.timeout(180_000),
-  });
-  if (!res.ok) throw new Error(`QLever HTTP ${res.status}`);
-  const rows = (await res.text()).trim().split("\n").slice(1);
-  return rows.map((r) => r.split("\t").map((c) => c.replace(/^<.*\/|>$|^"|"(@en)?$/g, "")));
-}
-
 async function main() {
   const animated = (
-    await ask(`SELECT DISTINCT ?film WHERE {
+    await askQlever(`SELECT DISTINCT ?film WHERE {
       { VALUES ?t { ${values(ANIMATED_TYPES)} } ?film wdt:P31 ?t }
       UNION { VALUES ?g { ${values([...ANIMATED_TYPES, "Q1107"])} } ?film wdt:P31 wd:Q11424 ; wdt:P136 ?g } }`)
   ).map(([q]) => q);
   // A broken answer must not look like "nothing to do".
   if (animated.length < 1000) throw new Error(`Only ${animated.length} animated films came back`);
   const labels = new Map<string, string[]>();
-  for (const [film, label] of await ask(`SELECT DISTINCT ?film ?n WHERE {
+  for (const [film, label] of await askQlever(`SELECT DISTINCT ?film ?n WHERE {
       VALUES ?t { wd:Q11424 wd:Q226730 ${values(ANIMATED_TYPES)} }
       ?film wdt:P31 ?t ; wdt:P136 ?g . ?g rdfs:label ?n . FILTER(LANG(?n) = "en") }`)) {
     labels.set(film, [...(labels.get(film) ?? []), label]);

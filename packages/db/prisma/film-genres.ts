@@ -131,6 +131,10 @@ function canonicalGenres(raw: string): string[] {
   return Object.hasOwn(ALIASES, bare) ? [ALIASES[bare]].flat() : [];
 }
 
+/** Such films do not come in: AdSense does not allow them on a site that carries its ads. */
+export const isPornographic = (labels: readonly string[]) =>
+  labels.some((l) => /\b(pornograph(ic|y)|porn|hentai)\b/i.test(l));
+
 /** Animation first: it says more about a film than the rest of the list does. */
 export function genresOf(labels: readonly string[], types: readonly string[] = []): string[] {
   const animated = types.some((t) => ANIMATED_TYPES.some((q) => t === q || t.endsWith(`/${q}`)));
