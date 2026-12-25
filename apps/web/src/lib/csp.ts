@@ -49,6 +49,7 @@ const ADS = {
     "https://www.google.com",
     "https://www.google.co.kr",
     "https://fundingchoicesmessages.google.com",
+    "https://ep1.adtrafficquality.google",
   ],
   connect: [
     "https://pagead2.googlesyndication.com",
