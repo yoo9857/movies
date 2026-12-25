@@ -129,7 +129,16 @@ const cardSql = (where: string, order: string, limit: number) => `
     ) d
   ) r ON true
   LEFT JOIN LATERAL (
-    SELECT job FROM "MovieCrew" WHERE "personId" = k.id ORDER BY job LIMIT 1
+    -- The credit they hold most. It was the alphabetically first crew job, which
+    -- called Aaron Eckhart a producer.
+    SELECT job FROM (
+      SELECT 'Actor' AS job, count(*) AS n FROM "MovieCast" WHERE "personId" = k.id
+      UNION ALL
+      SELECT job, count(*) FROM "MovieCrew" WHERE "personId" = k.id GROUP BY job
+    ) held
+    WHERE n > 0
+    ORDER BY n DESC, (job = 'Director') DESC, job
+    LIMIT 1
   ) j ON true
 `;
 

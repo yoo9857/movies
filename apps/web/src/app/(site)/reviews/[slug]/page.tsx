@@ -12,6 +12,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { bylineName, bylinePortrait, HOUSE_VOICE_LABEL, HOUSE_VOICE_NOTE, isHouseVoice } from "@/lib/house-voices";
+import { reviewSearchTitle } from "@/lib/review-guide";
 import { reviewIsIndexable } from "@/lib/review-index";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
@@ -93,7 +94,7 @@ export async function generateMetadata(props: {
 
   return pageMetadata({
     path: `/reviews/${review.slug}`,
-    title: review.title,
+    title: reviewSearchTitle(review.title, movie.title, year),
     description,
     ogType: "article",
     // Prefer the artwork the review actually renders. A representative image

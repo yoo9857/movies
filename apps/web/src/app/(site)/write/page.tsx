@@ -96,6 +96,7 @@ export default async function WritePage(props: {
       <div className="mt-4">
         <ReviewEditor
           canPublish={Boolean(user.bio?.trim())}
+          byline={{ displayName: user.displayName }}
           initial={
             preset
               ? {

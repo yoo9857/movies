@@ -127,7 +127,7 @@ export default async function TopicsPage() {
       kind: "CollectionPage",
       name: "Topics & Motifs",
       description:
-        "The editorial axes of the CinePixo library: themes and motifs, defined and assigned by the fandom.",
+        "The editorial axes of the CinePixo library: themes and motifs, defined and assigned on this site.",
       hasBreadcrumb: true,
       mainEntityId: TOPIC_SET_ID,
     }),

@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { REVIEW_QUESTIONS, titleAdvice } from "@/lib/review-guide";
 import { MIN_REVIEW_WORDS, reviewWordCount } from "@/lib/review-index";
 import type { UploadedImage } from "./editor/RichEditor";
 import { FilmThumb, MoviePicker, type PickerMovie } from "./MoviePicker";
@@ -119,7 +120,7 @@ const NO_SUBSCRIBE = () => () => {};
 
 type SlugState = "unknown" | "checking" | "free" | "taken" | "invalid";
 type Tab = "write" | "preview" | "markdown" | "split";
-type Field = "film" | "score" | "title" | "body" | "slug";
+type Field = "film" | "score" | "title" | "body" | "about" | "slug";
 
 const TABS: { id: Tab; label: string; hint: string }[] = [
   { id: "write", label: "Write", hint: "Formatting stays formatting" },
@@ -142,6 +143,7 @@ export function ReviewEditor({
   doneHref = "/me/reviews",
   draftSync = true,
   canPublish = true,
+  byline,
 }: {
   /**
    * Films to seed the picker with: the newest few, plus the one this review is
@@ -164,6 +166,13 @@ export function ReviewEditor({
   draftSync?: boolean;
   /** False when this byline still needs a public biography. */
   canPublish?: boolean;
+  /**
+   * The signed-in author's public name, on pages where they write as themselves.
+   * With it, a missing biography is asked for here and saved on publishing. It
+   * used to be a link to the settings page, and 455 of 470 members never got
+   * past it (2026-12-25).
+   */
+  byline?: { displayName: string | null };
 }) {
   const router = useRouter();
   const [v, setV] = useState<ReviewDraft>(initial ?? EMPTY);
@@ -180,6 +189,10 @@ export function ReviewEditor({
   const [knownMovies, setKnownMovies] = useState<Map<string, PickerMovie>>(
     () => new Map(movies.map((m) => [m.id, m])),
   );
+  const [about, setAbout] = useState("");
+  const [hasBio, setHasBio] = useState(canPublish);
+  const asksAbout = !hasBio && byline !== undefined;
+  const blocked = !hasBio && !byline;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [slugTouched, setSlugTouched] = useState(
@@ -600,6 +613,9 @@ export function ReviewEditor({
     if (!rated) return { field: "score", text: "Give the film a score." };
     if (!d.title.trim()) return { field: "title", text: "Give the review a title." };
     if (!d.content.trim()) return { field: "body", text: "The review has no text yet." };
+    if (asksAbout && !about.trim()) {
+      return { field: "about", text: "Add one line about yourself. It appears under your review." };
+    }
     if (!d.slug.trim()) return { field: "slug", text: "The web address is empty." };
     if (slugState === "invalid") {
       return {
@@ -661,6 +677,19 @@ export function ReviewEditor({
 
     setBusy(true);
     try {
+      if (intent === "PUBLISHED" && asksAbout) {
+        const res = await fetch("/api/v1/my/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ displayName: byline.displayName ?? undefined, bio: about.trim() }),
+        });
+        if (!res.ok) {
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          setError(data.error ?? "Your line about yourself could not be saved. Try again.");
+          return;
+        }
+        setHasBio(true);
+      }
       const payload = {
         ...d,
         status: intent,
@@ -748,7 +777,11 @@ export function ReviewEditor({
     { field: "score", label: "Score", done: rated },
     { field: "title", label: "Title", done: Boolean(v.title.trim()) },
     { field: "body", label: "Review", done: Boolean(v.content.trim()) },
+    ...(asksAbout
+      ? [{ field: "about" as const, label: "About you", done: Boolean(about.trim()) }]
+      : []),
   ];
+  const titleNote = titleAdvice(v.title, chosen?.title);
   const next = steps.find((s) => !s.done);
   const publishLabel = busy ? "Saving…" : published ? "Save changes" : "Publish";
 
@@ -880,7 +913,23 @@ export function ReviewEditor({
               className="field-sizing-content block w-full resize-none bg-transparent px-1 py-2 text-2xl font-bold leading-tight tracking-tight outline-none placeholder:text-muted/60 sm:text-3xl"
             />
 
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {titleNote && <p className="px-1 pb-1 text-xs text-muted">{titleNote}</p>}
+
+            <details className="mt-1 rounded-lg border border-line px-3 text-sm">
+              <summary className="cursor-pointer py-2.5 text-muted hover:text-foreground">
+                Not sure what to write? Answer these three
+              </summary>
+              <ol className="space-y-2.5 border-t border-line py-3">
+                {REVIEW_QUESTIONS.map((q) => (
+                  <li key={q.ask}>
+                    <span className="font-semibold">{q.ask}</span>
+                    <span className="block text-muted">{q.why}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
               <div
                 role="group"
                 aria-label="View"
@@ -1046,6 +1095,27 @@ export function ReviewEditor({
             </details>
           </div>
 
+          {asksAbout && (
+            <label className={`${panel} block text-sm`}>
+              <span className="font-semibold">One line about you</span>
+              <textarea
+                id="rv-about"
+                rows={2}
+                maxLength={600}
+                value={about}
+                onChange={(e) => {
+                  setAbout(e.target.value);
+                  setError(null);
+                }}
+                placeholder="I watch horror on weekends and cry at musicals."
+                className={`${input} resize-none`}
+              />
+              <span className="mt-1 block text-xs text-muted">
+                Shown under your reviews as {byline.displayName ?? "your byline"}. You only do this once.
+              </span>
+            </label>
+          )}
+
           <div className={`${panel} space-y-3`}>
             <ol className="flex flex-wrap gap-x-4 gap-y-1 lg:grid lg:grid-cols-2">
               {steps.map((s) => (
@@ -1072,10 +1142,16 @@ export function ReviewEditor({
               ))}
             </ol>
             {counted > 0 && counted < MIN_REVIEW_WORDS && (
-              <p className="text-xs text-muted">
-                {MIN_REVIEW_WORDS - counted} more words and it can appear on the front page and in
-                search.
-              </p>
+              <div className="text-xs text-muted">
+                <span aria-hidden="true" className="mb-1.5 block h-1 rounded-full bg-line">
+                  <i
+                    className="block h-1 rounded-full bg-accent"
+                    style={{ width: `${(counted / MIN_REVIEW_WORDS) * 100}%` }}
+                  />
+                </span>
+                {MIN_REVIEW_WORDS - counted} more {MIN_REVIEW_WORDS - counted === 1 ? "word" : "words"}{" "}
+                and it can appear on the front page and in search.
+              </div>
             )}
             {error && (
               <p role="alert" className="hidden text-sm text-red-400 lg:block">
@@ -1084,13 +1160,13 @@ export function ReviewEditor({
             )}
             <button
               type="button"
-              disabled={busy || !canPublish}
+              disabled={busy || blocked}
               onClick={() => void save("PUBLISHED")}
               className="hidden w-full rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90 disabled:opacity-50 lg:block"
             >
               {publishLabel}
             </button>
-            {!canPublish && (
+            {blocked && (
               <Link href="/me/settings" className="block text-sm text-accent hover:opacity-80">
                 Add your writer biography before publishing →
               </Link>
@@ -1162,7 +1238,7 @@ export function ReviewEditor({
               </span>
             )}
           </div>
-          {canPublish ? (
+          {!blocked ? (
             <button
               type="button"
               disabled={busy}

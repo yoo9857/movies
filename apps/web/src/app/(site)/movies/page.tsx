@@ -364,7 +364,7 @@ export default async function MoviesPage(props: {
               />
               <div>
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">
-                  Most discussed
+                  {featured.count > 1 ? "Most discussed" : "Reviewed here"}
                 </p>
                 <h2 className="mt-1 text-2xl font-bold group-hover:text-accent transition-colors">
                   {featured.title}

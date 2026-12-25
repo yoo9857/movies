@@ -953,7 +953,7 @@ export function definedTermSetNode(): JsonLdNode {
     "@id": TOPIC_SET_ID,
     name: `${SITE_NAME} Topics & Motifs`,
     description:
-      "The editorial axes of the library: themes a film is about and motifs that recur on screen, defined and assigned by the fandom.",
+      "The editorial axes of the library: themes a film is about and motifs that recur on screen, defined and assigned on this site.",
     url: absUrl("/topics"),
     publisher: ref(ORG_ID),
   });

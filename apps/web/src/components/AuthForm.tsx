@@ -41,7 +41,8 @@ export function AuthForm({
         setError(detail ? `${detail.path}: ${detail.message}` : (data.error ?? "Request failed"));
         return;
       }
-      router.push(next ?? (data.user?.role === "ADMIN" ? "/admin" : "/"));
+      // A new member came to say something about a film, so that is where they land.
+      router.push(next ?? (data.user?.role === "ADMIN" ? "/admin" : mode === "register" ? "/write" : "/"));
       router.refresh();
     } catch {
       setError("Network error — try again");
@@ -61,7 +62,7 @@ export function AuthForm({
       <p className="mt-1 text-sm text-muted">
         {mode === "login"
           ? "Sign in to write reviews and rate films."
-          : "Create an account to publish your own reviews."}
+          : "Create an account, pick a film, and write your first review."}
       </p>
 
       <label className="mt-6 block text-sm">
@@ -108,6 +109,20 @@ export function AuthForm({
       </label>
 
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+
+      {mode === "register" && (
+        <p className="mt-4 text-xs leading-relaxed text-muted">
+          You must be 13 or older. Creating an account means you accept the{" "}
+          <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+            Privacy Policy
+          </Link>
+          .
+        </p>
+      )}
 
       <button
         type="submit"

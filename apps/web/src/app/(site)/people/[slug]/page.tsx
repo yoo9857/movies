@@ -521,13 +521,13 @@ export default async function PersonPage(props: { params: Promise<{ slug: string
     ["Films here", String(filmography.length)],
     careerAverage != null
       ? [
-          "Fandom average",
+          "Average score here",
           <span key="avg" className="text-accent">
             {toStarScale(careerAverage).toFixed(2)} of 5 · {allRatings.length} review
             {allRatings.length === 1 ? "" : "s"}
           </span>,
         ]
-      : ["Fandom average", <span key="none" className="text-muted">nothing written yet</span>],
+      : ["Average score here", <span key="none" className="text-muted">nothing written yet</span>],
   ];
   const specRows = maybeRows.filter((r): r is SpecRow => r !== null);
 

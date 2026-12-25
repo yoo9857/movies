@@ -39,6 +39,8 @@ const ADS = {
     "https://tpc.googlesyndication.com",
     "https://www.google.com",
     "https://fundingchoicesmessages.google.com",
+    // Google's ad-quality check; blocked on every page until 2026-12-25.
+    "https://ep2.adtrafficquality.google",
   ],
   img: [
     "https://pagead2.googlesyndication.com",

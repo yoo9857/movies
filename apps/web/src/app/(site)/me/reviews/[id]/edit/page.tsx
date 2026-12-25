@@ -37,6 +37,7 @@ export default async function EditMyReviewPage(props: { params: Promise<{ id: st
       <div className="mt-4">
         <ReviewEditor
           canPublish={Boolean(user.bio?.trim())}
+          byline={{ displayName: user.displayName }}
           reviewId={review.id}
           initial={{
             slug: review.slug,

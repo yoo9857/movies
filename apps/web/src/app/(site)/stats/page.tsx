@@ -20,7 +20,7 @@ const DESCRIPTION =
 
 export const metadata: Metadata = pageMetadata({
   path: "/stats",
-  title: "Fandom stats",
+  title: "Review stats",
   description: DESCRIPTION,
   keywords: ["film rating statistics", "genre averages", "rating distribution"],
 });
@@ -112,6 +112,7 @@ export default async function StatsPage() {
   const mostReviewed = [...perMovie.entries()].sort(
     (a, b) => b[1].ratings.length - a[1].ratings.length,
   )[0];
+  const hasRepeat = mostReviewed !== undefined && mostReviewed[1].ratings.length > 1;
 
   // Declared as a Dataset, not decoration: these are published aggregates with
   // stated methods, and saying so is what makes them citable rather than merely
@@ -119,7 +120,7 @@ export default async function StatsPage() {
   const jsonLd = graph(
     webPageNode({
       path: "/stats",
-      name: "Fandom stats",
+      name: "Review stats",
       description: DESCRIPTION,
       hasBreadcrumb: true,
       dateModified: reviews.reduce<Date | null>(
@@ -148,19 +149,20 @@ export default async function StatsPage() {
     <div className="space-y-14">
       <JsonLd data={jsonLd} />
       <header>
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">Fandom stats</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">How this fandom watches</h1>
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">Review stats</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">The reviews in numbers</h1>
       </header>
 
       {/* Headline band — typographic, hairlines */}
       <section className="grid grid-cols-2 border-y border-line sm:grid-cols-4">
         {[
           { k: "Published reviews", v: String(reviews.length) },
-          { k: "Fandom average", v: avg != null ? `★ ${toStarScale(avg).toFixed(2)}` : "—" },
+          { k: "Average score", v: avg != null ? `★ ${toStarScale(avg).toFixed(2)}` : "—" },
           {
-            k: "Most reviewed",
-            v: mostReviewed ? mostReviewed[1].title : "—",
-            small: true,
+            // "Most reviewed" of a set where every film has one review is a coin toss.
+            k: hasRepeat ? "Most reviewed" : "Films reviewed",
+            v: hasRepeat ? mostReviewed[1].title : String(perMovie.size),
+            small: hasRepeat,
           },
           { k: "Members", v: String(memberCount) },
         ].map((s, i) => (

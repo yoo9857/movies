@@ -31,6 +31,13 @@ const withAds = () =>
 const withoutAds = () =>
   contentSecurityPolicy({ nonce: NONCE, isDev: false, adsense: undefined });
 
+describe("frame-src", () => {
+  it("lets Google's ad-quality frame load, and only when there are ads", () => {
+    expect(directive(withAds(), "frame-src")).toContain("https://ep2.adtrafficquality.google");
+    expect(directive(withoutAds(), "frame-src")).not.toContain("adtrafficquality");
+  });
+});
+
 describe("script-src", () => {
   it("trusts a nonce and what the nonce loads, never a hostname", () => {
     const script = directive(withAds(), "script-src");

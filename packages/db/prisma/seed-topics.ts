@@ -498,8 +498,12 @@ async function findFilm(ref: FilmRef): Promise<{ id: string } | null> {
         lt: new Date(Date.UTC(ref.year + 2, 0, 1)),
       },
     },
-    select: { id: true, title: true, originalTitle: true },
+    select: { id: true, title: true, originalTitle: true, releaseDate: true },
   });
+  // The named year first: a year either side is allowed for release dates that
+  // differ by country, and "Taxi Driver (1976)" once matched a 1977 namesake.
+  const off = (d: Date | null) => Math.abs((d?.getUTCFullYear() ?? 0) - ref.year);
+  candidates.sort((a, b) => off(a.releaseDate) - off(b.releaseDate));
   const wanted = fold(ref.title);
   return (
     candidates.find(
