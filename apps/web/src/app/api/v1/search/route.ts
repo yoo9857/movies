@@ -82,9 +82,10 @@ export const GET = handle(async (request: Request) => {
     }),
   ]);
 
+  // Rows, not `_count`, which groups the whole credits table to count these ten.
   const counts = await prisma.person.findMany({
     where: { id: { in: foundPeople.map((p) => p.id) } },
-    select: { id: true, _count: { select: { castRoles: true, crewRoles: true } } },
+    select: { id: true, castRoles: { select: { id: true } }, crewRoles: { select: { id: true } } },
   });
 
   return json({
@@ -117,12 +118,12 @@ export const GET = handle(async (request: Request) => {
       films: t._count.movies,
     })),
     people: foundPeople.map((p) => {
-      const n = counts.find((c) => c.id === p.id)?._count;
+      const n = counts.find((c) => c.id === p.id);
       return {
         slug: p.slug,
         name: p.name,
         image: p.image,
-        credits: (n?.castRoles ?? 0) + (n?.crewRoles ?? 0),
+        credits: (n?.castRoles.length ?? 0) + (n?.crewRoles.length ?? 0),
       };
     }),
   });

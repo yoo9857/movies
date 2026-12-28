@@ -114,20 +114,21 @@ export default async function SearchPage(props: {
 
   const reviews = headlineFirst(foundReviews, q, (r) => `${r.title} ${r.movie.title}`).slice(0, 10);
   const posts = headlineFirst(foundPosts, q, (p) => p.title).slice(0, 10);
-  // The credits, for the one line under each name.
+  // The credits, for the one line under each name. Rows, not `_count`: Prisma
+  // counts a relation by grouping the whole table, 800,000 rows and half a second.
   const credits = foundPeople.length
     ? await prisma.person.findMany({
         where: { id: { in: foundPeople.map((p) => p.id) } },
         select: {
           id: true,
           crewRoles: { select: { job: true } },
-          _count: { select: { castRoles: true } },
+          castRoles: { select: { id: true } },
         },
       })
     : [];
   const people = foundPeople.flatMap((p) => {
     const c = credits.find((row) => row.id === p.id);
-    return c ? [{ ...p, crewRoles: c.crewRoles, _count: c._count }] : [];
+    return c ? [{ ...p, crewRoles: c.crewRoles, acts: c.castRoles.length > 0 }] : [];
   });
   // "tom hanks" is a person and "harry" is a run of films: whichever fits better leads.
   const readings = [...new Set(movies.flatMap((m) => (m.readAs ? [m.readAs] : [])))];
@@ -148,7 +149,7 @@ export default async function SearchPage(props: {
         <div className="mt-3 flex flex-wrap gap-2">
           {people.map((p) => {
             const jobs = [...new Set(p.crewRoles.map((c) => c.job))];
-            const role = (jobs.includes("Director") ? "Director" : jobs[0]) ?? (p._count.castRoles > 0 ? "Actor" : null);
+            const role = (jobs.includes("Director") ? "Director" : jobs[0]) ?? (p.acts ? "Actor" : null);
             return (
               <Link
                 key={p.id}
