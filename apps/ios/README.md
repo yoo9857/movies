@@ -39,7 +39,7 @@ cd apps/ios/CinePixoKit && swift test          # logic, a few seconds, any platf
 ```
 
 Screens are built and walked through by `.github/workflows/ios.yml` on every change
-here. Its `screens` artifact holds a picture of each one.
+here. Its `screens` artifact holds a picture of each one, and the logs.
 
 ## Rules worth knowing before changing something
 

@@ -4,3 +4,7 @@ Config/Local.xcconfig
 Config/Signing.xcconfig
 .build/
 DerivedData/
+build/
+result.xcresult
+screens/
+*.log
