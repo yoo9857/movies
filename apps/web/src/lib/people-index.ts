@@ -27,9 +27,10 @@ export const COUNTED_POST = {
  * Rows that could qualify. SQL cannot count words for us, so the sitemap loads
  * these few and applies `personIsIndexable` to each.
  */
-export const maybeIndexablePerson = {
-  OR: [{ bio: { not: null } }, { notes: { not: null } }, { posts: { some: COUNTED_POST } }],
-} satisfies Prisma.PersonWhereInput;
+export const maybeIndexablePerson = (subjectIds: string[]) =>
+  ({
+    OR: [{ bio: { not: null } }, { notes: { not: null } }, { id: { in: subjectIds } }],
+  }) satisfies Prisma.PersonWhereInput;
 
 /** The rule, for the page, its Markdown rendition and the sitemap alike. */
 export function personIsIndexable(person: {

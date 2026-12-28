@@ -94,6 +94,7 @@ model User {
   reviews      Review[]
   votes        ReviewVote[]
   posts        Post[]
+  filmLogs     FilmLog[]
 }
 
 /// A professional film critic the fandom follows — profile directory.
@@ -213,6 +214,7 @@ model Movie {
   images        MovieImage[]
   topics        MovieTopic[]
   posts         PostMovie[]
+  logs          FilmLog[]
 
   @@index([title])
   @@index([collectionId])
@@ -460,6 +462,27 @@ model ReviewVote {
 
   @@unique([reviewId, userId])
   @@index([userId])
+}
+
+/// A member's record of a film they saw: a score, a line, a day, all optional.
+/// Not a review and not averaged with them. `isPublic` false keeps the whole
+/// record to its owner; `watchedOn` is never shown to anyone else.
+model FilmLog {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movieId   String
+  movie     Movie     @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  rating    Float?
+  note      String?
+  watchedOn DateTime? @db.Date
+  isPublic  Boolean   @default(true)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, movieId])
+  @@index([movieId, isPublic, updatedAt(sort: Desc)])
+  @@index([userId, updatedAt(sort: Desc)])
 }
 
 /// An editorial blog post — the writing this site does that is not a review.

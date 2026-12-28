@@ -53,6 +53,16 @@ export default async function WritePage(props: {
   // /write?movie=<id> lets "review this film" links preselect the picker
   const preset = sp.movie && movies.some((m) => m.id === sp.movie) ? sp.movie : "";
 
+  // They may have scored it already with one press; it is not asked twice.
+  const scored = preset
+    ? (
+        await prisma.filmLog.findUnique({
+          where: { userId_movieId: { userId: user.id, movieId: preset } },
+          select: { rating: true },
+        })
+      )?.rating
+    : null;
+
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -97,6 +107,7 @@ export default async function WritePage(props: {
         <ReviewEditor
           canPublish={Boolean(user.bio?.trim())}
           byline={{ displayName: user.displayName }}
+          initialRated={scored != null}
           initial={
             preset
               ? {
@@ -105,7 +116,7 @@ export default async function WritePage(props: {
                   excerpt: "",
                   verdict: "",
                   content: "",
-                  rating: 7,
+                  rating: scored ?? 7,
                   status: "DRAFT",
                   spoilers: "NONE",
                   movieId: preset,

@@ -23,7 +23,7 @@ export const metadata: Metadata = pageMetadata({
 
 const TRAIL: Crumb[] = [{ name: "Terms of Use" }];
 
-const UPDATED = "2026-08-02";
+const UPDATED = "2026-12-28";
 
 function Section({
   title,
@@ -71,9 +71,9 @@ export default function TermsPage() {
 
       <Section title="Your writing stays yours">
         <p>
-          You keep the copyright in every review you publish here. By publishing, you give{" "}
+          You keep the copyright in every review and every line you publish here. By publishing, you give{" "}
           {SITE_NAME} a non-exclusive licence to display it on the site, in our feeds, and in
-          the plain-Markdown versions of each page — nothing more. You can ask for a review to
+          the plain-Markdown versions of each page — nothing more. You can ask for either to
           be taken down at any time.
         </p>
       </Section>
@@ -97,7 +97,7 @@ export default function TermsPage() {
           Harassment of another member, or of a filmmaker or critic, as a substitute for
           argument. Content that is unlawful where we operate. Attempts to manipulate ratings
           or the helpful count, including additional accounts made for that purpose. Spam and
-          undisclosed paid promotion.
+          undisclosed paid promotion. This covers the lines on film pages as well as reviews.
         </p>
         <p>
           Disliking a film intensely is not any of these. A hostile review of a work is

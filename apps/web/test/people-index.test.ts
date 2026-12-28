@@ -29,6 +29,6 @@ describe("personIsIndexable", () => {
   });
 
   it("has a sitemap clause for every field the rule reads", () => {
-    expect(maybeIndexablePerson.OR).toHaveLength(Object.keys(nobody).length);
+    expect(maybeIndexablePerson([]).OR).toHaveLength(Object.keys(nobody).length);
   });
 });

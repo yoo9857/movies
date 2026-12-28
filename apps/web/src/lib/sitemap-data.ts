@@ -188,19 +188,18 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       // and this section went from a few hundred URLs to 27,118 pages of
       // database with photographs attached. A portrait is not writing. It
       // renders on the page; it does not put the page in the sitemap.
+      // Post subjects first, as ids: joined in one query this took 0.6 s.
+      const subjects = new Set(
+        (await prisma.postPerson.findMany({ where: COUNTED_POST, select: { personId: true } })).map(
+          (s) => s.personId,
+        ),
+      );
       const people = await prisma.person.findMany({
-        where: maybeIndexablePerson,
+        where: maybeIndexablePerson([...subjects]),
         orderBy: { updatedAt: "desc" },
-        select: {
-          slug: true,
-          updatedAt: true,
-          image: true,
-          bio: true,
-          notes: true,
-          _count: { select: { posts: { where: COUNTED_POST } } },
-        },
+        select: { id: true, slug: true, updatedAt: true, image: true, bio: true, notes: true },
       });
-      const offered = people.filter((p) => personIsIndexable({ ...p, writtenAbout: p._count.posts }));
+      const offered = people.filter((p) => personIsIndexable({ ...p, writtenAbout: Number(subjects.has(p.id)) }));
       return offered.map((p) => ({
         url: absUrl(`/people/${p.slug}`),
         lastModified: p.updatedAt,

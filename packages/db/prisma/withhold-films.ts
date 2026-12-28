@@ -31,10 +31,10 @@ async function main() {
   const here = await prisma.movie.findMany({
     where: { wikidataId: { in: qids } },
     orderBy: { wikidataSitelinks: { sort: "desc", nulls: "last" } },
-    select: { slug: true, _count: { select: { reviews: true, posts: true } } },
+    select: { slug: true, _count: { select: { reviews: true, posts: true, logs: true } } },
   });
-  const written = here.filter((m) => m._count.reviews + m._count.posts > 0);
-  console.log(`${here.length} here, ${written.length} kept because somebody wrote about them`);
+  const written = here.filter((m) => m._count.reviews + m._count.posts + m._count.logs > 0);
+  console.log(`${here.length} here, ${written.length} kept because somebody wrote about or recorded them`);
   for (const m of written) console.log(`  kept: ${m.slug}`);
   if (!APPLY) {
     console.log(here.map((m) => m.slug).join("\n"));

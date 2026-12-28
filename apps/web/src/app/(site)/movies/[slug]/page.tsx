@@ -4,13 +4,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import { BoxOfficeBand } from "@/components/BoxOfficeBand";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CastRail } from "@/components/CastRail";
 import { CrewList } from "@/components/CrewList";
 import { FilmDNA } from "@/components/FilmDNA";
 import { FreeFilmPlayer } from "@/components/FreeFilmPlayer";
+import { FilmLogSection } from "@/components/log/FilmLogSection";
 import { JsonLd } from "@/components/JsonLd";
 import { Poster } from "@/components/Poster";
 import { PosterGallery } from "@/components/PosterGallery";
@@ -426,6 +427,11 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           />
         </div>
       </div>
+
+      {/* ②½ A member's own score. Streamed, so it never holds up the page. */}
+      <Suspense fallback={<div className="min-h-24" />}>
+        <FilmLogSection movieId={movie.id} slug={movie.slug} title={movie.title} />
+      </Suspense>
 
       {/* ③④ Synopsis column + credits list — 2:1 asymmetric */}
       <div className="grid gap-10 sm:grid-cols-[2fr_1fr]">

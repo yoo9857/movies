@@ -305,6 +305,12 @@ const CHECKS: Check[] = [
   { path: "/movies?genre=Drama&decade=1990", expect: notIndexable },
   { path: "/people", expect: indexable },
   { path: "/people?letter=A", expect: notIndexable },
+  // Ranked, spelled wrong, and offered while typing.
+  { path: "/search?q=harry", expect: contains("/movies/harry-potter-and-the-") },
+  { path: "/api/v1/search/suggest?q=hary%20poter", expect: contains("/movies/harry-potter-and-the-") },
+  { path: "/search?q=load", expect: contains("/movies/the-lord-of-the-rings-", "Did you mean") },
+  // The record box is streamed in after the page.
+  { path: "/movies/heat-1995", expect: contains("Seen it?", "4.5 stars") },
   // A thin page's Markdown twin and share card must not be the copy that gets
   // indexed. Both were, until 2026-12-28.
   { path: "/people/peter-nelson.md", expect: noindexHeader },

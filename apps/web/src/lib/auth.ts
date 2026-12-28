@@ -2,6 +2,7 @@
 // Per CVE-2025-29927's lesson, proxy/middleware is convenience only:
 // every protected route handler and page calls these functions directly.
 import { prisma, type User } from "@cinepixo/db";
+import { cache } from "react";
 import { ApiError } from "./api";
 import { readSession } from "./session";
 
@@ -22,11 +23,12 @@ const safeSelect = {
 
 // Loads the user fresh from the DB so revoked/demoted accounts lose access
 // immediately, even with a still-valid JWT.
-export async function getCurrentUser(): Promise<SafeUser | null> {
+// `cache` is per request: the header and the page ask once between them.
+export const getCurrentUser = cache(async (): Promise<SafeUser | null> => {
   const session = await readSession();
   if (!session) return null;
   return prisma.user.findUnique({ where: { id: session.sub }, select: safeSelect });
-}
+});
 
 export async function requireUser(): Promise<SafeUser> {
   const user = await getCurrentUser();

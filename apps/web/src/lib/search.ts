@@ -6,12 +6,14 @@
  * Now every typed word has to start a word of the title, and the matches are
  * ranked by how much the world has written about them (`wikidataSitelinks`,
  * `Person.fame`) with a lift for an exact title. When nothing well known
- * matches, near spellings join in: "hary poter", "spiderman".
+ * matches, near spellings join in: "hary poter", "spiderman", and "load" for
+ * "lord" (`lib/spelling.ts`).
  *
  * Both sides go through the SQL function `search_key`, which folds accents and
  * punctuation and is what the trigram indexes are built on.
  */
 import { Prisma, prisma } from "@cinepixo/db";
+import { otherReadings, type Title } from "@/lib/spelling";
 
 export interface MovieHit {
   id: string;
@@ -22,6 +24,8 @@ export interface MovieHit {
   releaseDate: Date | null;
   director: string | null;
   score: number;
+  /** The other reading of the words that found it: "lord" for a typed "load". */
+  readAs?: string;
 }
 
 export interface PersonHit {
@@ -37,6 +41,8 @@ export interface PersonHit {
 const WELL_KNOWN_FILM = 30;
 const WELL_KNOWN_PERSON = 3;
 const NEAR = 0.45;
+/** A film this well known is worth a second reading of the words. */
+const FAMOUS_FILM = 45;
 
 export interface ParsedQuery {
   /** The typed text as `search_key` returns it, without the outer spaces. */
@@ -97,9 +103,46 @@ const TITLE = Prisma.sql`m.title`;
 const ORIGINAL = Prisma.sql`m."originalTitle"`;
 const NAME = Prisma.sql`p.name`;
 
+/**
+ * Answers to `isCommon` queries, kept an hour. They are the slow ones (0.3 s),
+ * there are few of them, and every search box passes through one while typing.
+ */
+const HOUR = 3_600_000;
+const kept = new Map<string, { at: number; rows: Promise<unknown[]> }>();
+
+function keep<T>(id: string, load: () => Promise<T[]>): Promise<T[]> {
+  const held = kept.get(id);
+  if (held && Date.now() - held.at < HOUR) return held.rows as Promise<T[]>;
+  if (kept.size >= 1000) kept.clear();
+  const rows = load();
+  kept.set(id, { at: Date.now(), rows });
+  // A failure is not an answer.
+  rows.catch(() => kept.delete(id));
+  return rows;
+}
+
+/** The two thousand films whose words a slip is checked against. */
+const famousTitles = () =>
+  keep<Title>(
+    "famous titles",
+    () => prisma.$queryRaw<Title[]>`
+      SELECT search_key(title) AS key, "wikidataSitelinks" AS links
+      FROM "Movie" WHERE "wikidataSitelinks" >= ${FAMOUS_FILM}`,
+  );
+
 export async function searchMovies(q: string, limit = 10): Promise<MovieHit[]> {
-  const { key, words, year } = await parse(q);
-  if (words.length === 0) return [];
+  const parsed = await parse(q);
+  if (parsed.words.length === 0) return [];
+  const load = () => findMovies(parsed, limit);
+  return isCommon(parsed.words) ? keep(`film ${limit} ${parsed.key}`, load) : load();
+}
+
+async function findMovies(
+  { key, words, year }: ParsedQuery,
+  limit: number,
+  /** False inside a second reading, which is not read a third way. */
+  mayReread = true,
+): Promise<MovieHit[]> {
   const phrase = words.join(" ");
   const fame = Prisma.sql`ln(1 + coalesce(m."wikidataSitelinks", 0))`;
   const columns = Prisma.sql`m.id, m.slug, m.title, m.image, m."posterPath", m."releaseDate", m.director,
@@ -139,19 +182,42 @@ export async function searchMovies(q: string, limit = 10): Promise<MovieHit[]> {
       ) every_match ORDER BY id, score DESC
     ) best ORDER BY score DESC, "releaseDate" DESC NULLS LAST, id LIMIT ${limit}`;
 
-  if (phrase.length < 4 || (strict.length > 0 && Math.max(...strict.map((m) => m.links)) >= WELL_KNOWN_FILM)) {
-    return strict;
-  }
-  const near = await nearly<MovieHit>(Prisma.sql`
+  const best = Math.max(0, ...strict.map((m) => m.links));
+  // Nothing famous, but perhaps one letter away from it.
+  const reread = async (): Promise<MovieHit[]> => {
+    if (!mayReread || common || best >= FAMOUS_FILM) return [];
+    const readings = otherReadings(words, await famousTitles(), Math.max(FAMOUS_FILM, 2 * best));
+    const found = await Promise.all(
+      readings.map(async (r) =>
+        (await findMovies({ key: r.join(" "), words: r, year }, 5, false)).map((m) => ({
+          ...m,
+          // Below what matches as typed: "start" may well mean start.
+          score: m.score - 2.5,
+          readAs: r.join(" "),
+        })),
+      ),
+    );
+    return found.flat();
+  };
+  if (phrase.length < 4) return strict;
+  if (best >= WELL_KNOWN_FILM) return merge(strict, await reread(), limit);
+
+  const near = nearly<MovieHit>(Prisma.sql`
     SELECT ${columns}, (6 * word_similarity(${phrase}, ${T}) + ${fame} + ${yearLift})::float8 AS score
     FROM "Movie" m WHERE ${phrase} <% ${T}
     ORDER BY score DESC, m.id LIMIT ${limit}`);
-  return merge(strict, near, limit);
+  const [nearby, others] = await Promise.all([near, reread()]);
+  return merge(strict, [...others, ...nearby], limit);
 }
 
 export async function searchPeople(q: string, limit = 12): Promise<PersonHit[]> {
-  const { words } = await parse(q);
-  if (words.length === 0) return [];
+  const parsed = await parse(q);
+  if (parsed.words.length === 0) return [];
+  const load = () => findPeople(parsed, limit);
+  return isCommon(parsed.words) ? keep(`person ${limit} ${parsed.key}`, load) : load();
+}
+
+async function findPeople({ words }: ParsedQuery, limit: number): Promise<PersonHit[]> {
   const phrase = words.join(" ");
   const fame = Prisma.sql`ln(1 + p.fame)`;
   const columns = Prisma.sql`p.id, p.slug, p.name, p.image, p."tmdbProfilePath", p.fame`;

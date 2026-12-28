@@ -97,6 +97,35 @@ export const reviewInputSchema = z.object({
 });
 export type ReviewInput = z.infer<typeof reviewInputSchema>;
 
+// ── A member's record of a film ─────────────────────────────────
+
+export const FILM_NOTE_MAX = 200;
+
+/** Every field optional: a press on a star sends the rating alone. `null` clears. */
+export const filmLogInputSchema = z.object({
+  rating: ratingSchema.nullable().optional(),
+  note: z
+    .string()
+    .trim()
+    .max(FILM_NOTE_MAX)
+    // The line shows on a public page, so it is no place for a link.
+    .refine((v) => !/https?:|www\.|\b[a-z0-9-]+\.(com|net|org|ru|info|xyz|shop|io|co)\b/i.test(v), "Links are not allowed here")
+    .transform((v) => (v === "" ? null : v))
+    .nullable()
+    .optional(),
+  watchedOn: z.iso
+    .date()
+    .refine((v) => {
+      const day = Date.parse(`${v}T00:00:00Z`);
+      // A day of grace: it is already tomorrow somewhere.
+      return day >= Date.parse("1890-01-01T00:00:00Z") && day <= Date.now() + 86_400_000;
+    }, "That day has not happened yet")
+    .nullable()
+    .optional(),
+  isPublic: z.boolean().optional(),
+});
+export type FilmLogInput = z.infer<typeof filmLogInputSchema>;
+
 // ── Reading helpers ──────────────────────────────────────────────
 
 // Words per minute for prose; deliberately conservative for criticism.

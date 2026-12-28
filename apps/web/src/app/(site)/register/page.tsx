@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMetadata({
   path: "/register",
   title: "Join",
-  description: "Create a CinePixo account and publish your first review.",
+  description: "Create a CinePixo account and rate the films you have seen.",
   noIndex: true,
 });
 

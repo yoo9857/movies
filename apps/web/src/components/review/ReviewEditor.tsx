@@ -144,6 +144,7 @@ export function ReviewEditor({
   draftSync = true,
   canPublish = true,
   byline,
+  initialRated = false,
 }: {
   /**
    * Films to seed the picker with: the newest few, plus the one this review is
@@ -173,13 +174,15 @@ export function ReviewEditor({
    * past it (2026-12-25).
    */
   byline?: { displayName: string | null };
+  /** `initial.rating` is the member's own score, from their film record. */
+  initialRated?: boolean;
 }) {
   const router = useRouter();
   const [v, setV] = useState<ReviewDraft>(initial ?? EMPTY);
   // A score nobody chose is not a score. The column has a default (7), so a
   // draft still sitting on it is asked again rather than published as "very good".
   const [rated, setRated] = useState(
-    Boolean(reviewId && initial && !(initial.status === "DRAFT" && initial.rating === EMPTY.rating)),
+    initialRated || Boolean(reviewId && initial && !(initial.status === "DRAFT" && initial.rating === EMPTY.rating)),
   );
   /**
    * Every film this editor has seen — the seed list, plus anything picked out of

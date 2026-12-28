@@ -41,8 +41,9 @@ export function AuthForm({
         setError(detail ? `${detail.path}: ${detail.message}` : (data.error ?? "Request failed"));
         return;
       }
-      // A new member came to say something about a film, so that is where they land.
-      router.push(next ?? (data.user?.role === "ADMIN" ? "/admin" : mode === "register" ? "/write" : "/"));
+      // A new member lands where one press says something about a film; a whole
+      // review was too much to ask first (313 joined in a month, five published).
+      router.push(next ?? (data.user?.role === "ADMIN" ? "/admin" : mode === "register" ? "/me/films" : "/"));
       router.refresh();
     } catch {
       setError("Network error — try again");
@@ -62,7 +63,7 @@ export function AuthForm({
       <p className="mt-1 text-sm text-muted">
         {mode === "login"
           ? "Sign in to write reviews and rate films."
-          : "Create an account, pick a film, and write your first review."}
+          : "Create an account and rate the films you have seen."}
       </p>
 
       <label className="mt-6 block text-sm">

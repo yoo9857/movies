@@ -28,7 +28,7 @@ export const metadata: Metadata = pageMetadata({
 const TRAIL: Crumb[] = [{ name: "Privacy Policy" }];
 
 /** Last substantive revision. Bump when the policy changes, not on deploys. */
-const UPDATED = "2026-08-02";
+const UPDATED = "2026-12-28";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -76,7 +76,9 @@ export default function PrivacyPage() {
         <p>
           <strong>If you hold an account:</strong> the email address and username you gave us,
           a password stored only as a scrypt hash (we cannot read your password), the reviews
-          and ratings you publish, and which reviews you marked helpful. Your display name,
+          and ratings you publish, which reviews you marked helpful, and the films you record
+          as seen. A record&rsquo;s score and line are public unless you choose &ldquo;Only
+          me&rdquo;; the date you watched it is never shown to anyone else. Your display name,
           avatar and biography are shown publicly because a signed review is the point of the
           site.
         </p>

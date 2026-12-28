@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { HeaderChrome } from "./HeaderChrome";
+import { SearchBox } from "./SearchBox";
 import { UserMenu } from "./UserMenu";
 
 const NAV = [
@@ -53,15 +54,7 @@ export async function SiteHeader() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <form action="/search" method="get" className="hidden md:block">
-            <input
-              name="q"
-              maxLength={100}
-              placeholder="Search…"
-              aria-label="Search"
-              className="w-36 rounded-lg border border-line bg-background/60 px-3 py-1.5 text-sm outline-none transition-colors placeholder:text-muted focus:border-accent xl:w-44"
-            />
-          </form>
+          <SearchBox initial="" compact />
           <Link
             href="/search"
             aria-label="Search"

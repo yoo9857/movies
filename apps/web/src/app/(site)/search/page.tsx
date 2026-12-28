@@ -130,6 +130,7 @@ export default async function SearchPage(props: {
     return c ? [{ ...p, crewRoles: c.crewRoles, _count: c._count }] : [];
   });
   // "tom hanks" is a person and "harry" is a run of films: whichever fits better leads.
+  const readings = [...new Set(movies.flatMap((m) => (m.readAs ? [m.readAs] : [])))];
   const peopleLead = (people[0]?.score ?? 0) > (movies[0]?.score ?? 0);
 
   const empty =
@@ -201,6 +202,21 @@ export default async function SearchPage(props: {
     <div>
       <h1 className="text-2xl font-bold">Search</h1>
       <SearchBox key={q} initial={q} />
+
+      {readings.length > 0 && (
+        <p className="mt-4 text-sm text-muted">
+          Did you mean{" "}
+          {readings.map((r, i) => (
+            <span key={r}>
+              {i > 0 && " or "}
+              <Link href={`/search?q=${encodeURIComponent(r)}`} prefetch={false} className="text-accent hover:opacity-80">
+                {r}
+              </Link>
+            </span>
+          ))}
+          ?
+        </p>
+      )}
 
       {empty && <p className="mt-8 text-muted">No results for “{q}”.</p>}
 

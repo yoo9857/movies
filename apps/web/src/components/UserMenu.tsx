@@ -48,6 +48,13 @@ export function UserMenu({
       {open && (
         <div className="absolute right-0 top-full z-20 mt-2 w-44 overflow-hidden rounded-lg border border-line bg-surface-raised py-1 text-sm shadow-xl">
           <Link
+            href="/me/films"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2 hover:bg-surface"
+          >
+            My films
+          </Link>
+          <Link
             href="/me/reviews"
             onClick={() => setOpen(false)}
             className="block px-4 py-2 hover:bg-surface"

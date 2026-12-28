@@ -10,7 +10,7 @@ const CHILDREN = ["MovieCast", "MovieCrew", "MovieVideo", "MovieImage", "MovieTo
  *
  * Not a flag on Movie: some thirty files read that table, and the one that
  * forgot the flag would be the one that showed the film. A film somebody has
- * written about is left alone, because deleting it would delete their review.
+ * written about or recorded is left alone, because deleting it would delete that.
  */
 export async function withholdFilms(db: Db, qids: readonly string[], reason: string): Promise<number> {
   return db.$transaction(
@@ -18,6 +18,7 @@ export async function withholdFilms(db: Db, qids: readonly string[], reason: str
       const films = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "Movie" m WHERE "wikidataId" = ANY(${[...qids]}::text[])
           AND NOT EXISTS (SELECT 1 FROM "Review" r WHERE r."movieId" = m.id)
+          AND NOT EXISTS (SELECT 1 FROM "FilmLog" l WHERE l."movieId" = m.id)
           AND NOT EXISTS (SELECT 1 FROM "PostMovie" p WHERE p."movieId" = m.id)
         FOR UPDATE`;
       const ids = films.map((f) => f.id);

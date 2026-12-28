@@ -12,8 +12,17 @@ interface Hit {
   detail: string;
 }
 
-export function SearchBox({ initial }: { initial: string }) {
+export function SearchBox({ initial, compact = false }: { initial: string; /** The header's. */ compact?: boolean }) {
   const router = useRouter();
+  const go = (href: string) => {
+    setOpen(false);
+    // The header outlives the page, so its box is emptied for the next search.
+    if (compact) {
+      setText("");
+      setHits([]);
+    }
+    router.push(href);
+  };
   const [text, setText] = useState(initial);
   const [hits, setHits] = useState<Hit[]>([]);
   const [open, setOpen] = useState(false);
@@ -43,15 +52,15 @@ export function SearchBox({ initial }: { initial: string }) {
   const showing = open && hits.length > 0;
 
   return (
-    <form action="/search" method="get" role="search" className="mt-4 flex max-w-md gap-2">
-      <div className="relative w-full">
+    <form action="/search" method="get" role="search" className={compact ? "hidden md:block" : "mt-4 flex max-w-md gap-2"}>
+      <div className={compact ? "relative" : "relative w-full"}>
         <input
           name="q"
           value={text}
           maxLength={100}
           autoComplete="off"
           aria-label="Search CinePixo"
-          placeholder="Films, people, reviews, themes…"
+          placeholder={compact ? "Search…" : "Films, people, reviews, themes…"}
           role="combobox"
           aria-autocomplete="list"
           aria-controls={listId}
@@ -78,18 +87,21 @@ export function SearchBox({ initial }: { initial: string }) {
               setOpen(false);
             } else if (e.key === "Enter" && active >= 0) {
               e.preventDefault();
-              setOpen(false);
-              router.push(hits[active].href);
+              go(hits[active].href);
             }
           }}
-          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+          className={
+            compact
+              ? "w-36 rounded-lg border border-line bg-background/60 px-3 py-1.5 text-sm outline-none transition-colors placeholder:text-muted focus:border-accent xl:w-44"
+              : "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+          }
         />
         <ul
           id={listId}
           role="listbox"
           aria-label="Suggestions"
           hidden={!showing}
-          className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-background text-sm shadow-xl"
+          className={`absolute right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-line bg-background text-sm shadow-xl ${compact ? "w-80" : "left-0"}`}
         >
           {hits.map((h, i) => (
             <li
@@ -99,10 +111,7 @@ export function SearchBox({ initial }: { initial: string }) {
               aria-selected={i === active}
               // Before blur closes the list from under the click.
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setOpen(false);
-                router.push(h.href);
-              }}
+              onClick={() => go(h.href)}
               className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 ${
                 i === active ? "bg-surface-raised" : "hover:bg-surface-raised"
               }`}
@@ -113,12 +122,14 @@ export function SearchBox({ initial }: { initial: string }) {
           ))}
         </ul>
       </div>
-      <button
-        type="submit"
-        className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black hover:opacity-90"
-      >
-        Search
-      </button>
+      {!compact && (
+        <button
+          type="submit"
+          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black hover:opacity-90"
+        >
+          Search
+        </button>
+      )}
     </form>
   );
 }

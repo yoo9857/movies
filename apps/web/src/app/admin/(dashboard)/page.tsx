@@ -4,12 +4,14 @@ import Link from "next/link";
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboard() {
-  const [published, drafts, movies, critics, totalViews] = await Promise.all([
+  const [published, drafts, movies, critics, totalViews, members, records] = await Promise.all([
     prisma.review.count({ where: { status: "PUBLISHED" } }),
     prisma.review.count({ where: { status: "DRAFT" } }),
     prisma.movie.count(),
     prisma.critic.count(),
     prisma.review.aggregate({ _sum: { viewCount: true } }),
+    prisma.user.count({ where: { role: "MEMBER" } }),
+    prisma.filmLog.count(),
   ]);
 
   const stats = [
@@ -17,6 +19,8 @@ export default async function AdminDashboard() {
     { label: "Drafts", value: drafts },
     { label: "Movies", value: movies },
     { label: "Critics", value: critics },
+    { label: "Members", value: members },
+    { label: "Films recorded", value: records },
     { label: "Total views", value: totalViews._sum.viewCount ?? 0 },
   ];
 
@@ -32,7 +36,7 @@ export default async function AdminDashboard() {
         </Link>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="rounded-xl border border-line bg-surface p-4">
             <p className="text-2xl font-bold tabular-nums">{s.value}</p>

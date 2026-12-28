@@ -30,6 +30,10 @@ const FILMS: [slug: string, title: string, year: number, links: number, original
   ["matrix", "The Matrix", 1999, 100],
   ["inception", "Inception", 2010, 97],
   ["percent", "100% Wolf", 2020, 9],
+  ["lotr", "The Lord of the Rings: The Two Towers", 2002, 86],
+  ["herbie", "Herbie: Fully Loaded", 2005, 34],
+  ["theload", "The Load", 2017, 6],
+  ["road", "Mad Max: Fury Road", 2015, 80],
   ["parasite", "Parasite", 2019, 99, "기생충"],
   ["stalker", "Stalker", 1979, 60, "Сталкер"],
 ];
@@ -101,6 +105,16 @@ describe("searchMovies", () => {
     ["ha", "hp1"],
   ])("%s → %s", async (q, slug) => {
     expect((await films(q))[0]).toBe(slug);
+  });
+  it("reads a real word one letter off both ways", async () => {
+    const found = await search.searchMovies("load");
+    expect(found.map((m) => m.slug)).toEqual(expect.arrayContaining(["herbie", "theload", "lotr"]));
+    expect(found.map((m) => m.slug)).not.toContain("road");
+    expect(found.find((m) => m.slug === "lotr")?.readAs).toBe("lord");
+    expect((await films("load of the rings"))[0]).toBe("lotr");
+  });
+  it("does not second-guess a well-known match", async () => {
+    expect((await search.searchMovies("heat")).some((m) => m.readAs)).toBe(false);
   });
   it("treats punctuation as nothing, never as a wildcard", async () => {
     expect(await films("%")).toEqual([]);
