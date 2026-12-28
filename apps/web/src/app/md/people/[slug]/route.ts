@@ -4,6 +4,7 @@
 // a page, outside /api/ so robots.txt does not disallow it.
 import { prisma } from "@cinepixo/db";
 import { markdownResponse, notFoundMarkdown, personToMarkdown } from "@/lib/markdown-export";
+import { COUNTED_POST, personIsIndexable } from "@/lib/people-index";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +77,10 @@ export async function GET(
     },
   });
 
+  const writtenAbout = await prisma.postPerson.count({
+    where: { personId: person.id, ...COUNTED_POST },
+  });
+
   return markdownResponse(
     personToMarkdown({
       slug: person.slug,
@@ -101,6 +106,9 @@ export async function GET(
         author: r.author,
       })),
     }),
-    { canonicalPath: `/people/${person.slug}` },
+    {
+      canonicalPath: `/people/${person.slug}`,
+      noIndex: !personIsIndexable({ bio: person.bio, notes: person.notes, writtenAbout }),
+    },
   );
 }

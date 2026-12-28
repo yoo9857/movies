@@ -1,61 +1,45 @@
 /**
  * Which person pages are offered to a crawler — one decision, written once.
  *
- * The page's `noindex` and the sitemap's `where` used to be two hand-kept
- * copies of the same rule, and the rule itself was "credited on a film that has
- * a review". That is the third version of one mistake (after "credited on
- * anything" and "has a portrait"): 46 reviews made 1,026 people indexable —
- * 84% of every URL the site submitted — because a review of a film was taken
- * as writing about its whole call sheet. A second-unit name on a reviewed film
- * has a page that restates a database and links to a review that never
- * mentions them. AdSense read the result as "low value content".
+ * Four proxies for "somebody wrote about this person" have failed here:
+ * "credited on anything", "has a portrait", "credited on a reviewed film"
+ * (1,026 pages off 46 reviews), and "directed a reviewed film". The last left 92
+ * pages on 2026-12-28: 79 of them held a filmography and at most eleven words,
+ * and the other 13 a generated note of about a hundred. Google crawled George
+ * Lucas (a director) and Gertrud Wolle (a note) and declined to index either.
  *
- * So a page is offered when something written here is plausibly *about the
- * person*: our own prose on the page, a published post outside the news
- * archive that names them as a subject, or a review of
- * a film they directed. (Known performers counted until 2026-12-24: some 200
- * filmographies whose only prose was a link to a review of somebody's film.)
- * Everyone else stays
- * `noindex, follow` — rendered, linked, walkable, not submitted.
+ * So there is no proxy now. A page is offered when it carries prose at the
+ * floor a review and a critic profile already have to meet, or when a published
+ * post outside the news archive is about the person. Everyone else stays
+ * `noindex, follow` — rendered, linked, walkable, not submitted. Nobody
+ * qualifies today, and an empty people sitemap is the correct answer to that.
  */
 import type { Prisma } from "@cinepixo/db";
 import { NOT_ARCHIVED } from "@/lib/news-archive";
+import { MIN_REVIEW_WORDS, reviewWordCount } from "@/lib/review-index";
 
-/** Crew jobs a review is about. `job` values come from the credit import. */
-export const PRINCIPAL_JOBS = ["Director"];
+/** The posts that count as writing about somebody. */
+export const COUNTED_POST = {
+  post: { status: "PUBLISHED", ...NOT_ARCHIVED },
+} satisfies Prisma.PostPersonWhereInput;
 
 /**
- * The sitemap's side of the rule. `reviewIds` are the reviews long enough to be
- * offered themselves (`lib/review-index.ts`): a one-line note cannot be the
- * reason another page is indexed, and SQL cannot count words for us.
+ * Rows that could qualify. SQL cannot count words for us, so the sitemap loads
+ * these few and applies `personIsIndexable` to each.
  */
-export const indexablePerson = (reviewIds: string[]) => {
-  const reviewed = { movie: { reviews: { some: { id: { in: reviewIds } } } } };
-  return {
-  OR: [
-    { bio: { not: null } },
-    { notes: { not: null } },
-    // An archived news rewrite is itself `noindex`; it cannot be the reason
-    // another page is offered.
-    { posts: { some: { post: { status: "PUBLISHED", ...NOT_ARCHIVED } } } },
-    { crewRoles: { some: { job: { in: PRINCIPAL_JOBS }, ...reviewed } } },
-  ],
-  } satisfies Prisma.PersonWhereInput;
-};
+export const maybeIndexablePerson = {
+  OR: [{ bio: { not: null } }, { notes: { not: null } }, { posts: { some: COUNTED_POST } }],
+} satisfies Prisma.PersonWhereInput;
 
-/** The page's side of the rule, over rows it has already loaded. */
+/** The rule, for the page, its Markdown rendition and the sitemap alike. */
 export function personIsIndexable(person: {
   bio: string | null;
   notes: string | null;
   /** Published, un-archived posts that list them as a subject. */
   writtenAbout: number;
-  /** `reviewed`: the credit's film has at least one indexable review. */
-  crewRoles: { job: string; reviewed: boolean }[];
 }): boolean {
   return (
-    person.bio != null ||
-    person.notes != null ||
     person.writtenAbout > 0 ||
-    person.crewRoles.some((c) => c.reviewed && PRINCIPAL_JOBS.includes(c.job))
+    reviewWordCount(`${person.bio ?? ""} ${person.notes ?? ""}`) >= MIN_REVIEW_WORDS
   );
 }

@@ -1,51 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { indexablePerson, personIsIndexable } from "@/lib/people-index";
+import { maybeIndexablePerson, personIsIndexable } from "@/lib/people-index";
+import { MIN_REVIEW_WORDS } from "@/lib/review-index";
 
 /**
- * The failure this pins: "credited on a reviewed film" made 1,026 person pages
- * indexable off 46 reviews — every name on the call sheet of every film anyone
- * had written about — and the site's sitemap became 84% database rows. A
- * review is about the people who made the film's decisions and carried its
- * scenes; the rule now says so. The other direction is pinned too, because a
- * blanket `noindex` would delist the directors and leads the reviews discuss.
+ * The failure this pins: every stand-in for "somebody wrote about this person"
+ * — a credit, a portrait, a reviewed film, a directed one — filled the sitemap
+ * with filmographies, and Google declined them. Only writing counts.
  */
-const nobody = { bio: null, notes: null, writtenAbout: 0, crewRoles: [] };
+const nobody = { bio: null, notes: null, writtenAbout: 0 };
+const words = (n: number) => "word ".repeat(n);
 
 describe("personIsIndexable", () => {
-  it("does not offer a name merely credited on a reviewed film", () => {
-    expect(
-      personIsIndexable({
-        ...nobody,
-        crewRoles: [
-          { job: "Screenplay", reviewed: true },
-          { job: "Director of Photography", reviewed: true },
-        ],
-      }),
-    ).toBe(false);
+  it("does not offer a page with nothing written on it", () => {
+    expect(personIsIndexable(nobody)).toBe(false);
   });
 
-  it("does not offer a director of films nobody reviewed", () => {
-    expect(
-      personIsIndexable({
-        ...nobody,
-        crewRoles: [{ job: "Director", reviewed: false }],
-      }),
-    ).toBe(false);
+  it("does not offer a short note", () => {
+    expect(personIsIndexable({ ...nobody, bio: words(60), notes: words(42) })).toBe(false);
   });
 
-  it("offers the director of a reviewed film", () => {
-    expect(personIsIndexable({ ...nobody, crewRoles: [{ job: "Director", reviewed: true }] })).toBe(true);
+  it("offers prose at the floor, bio and notes together, and not one word under it", () => {
+    expect(personIsIndexable({ ...nobody, bio: words(MIN_REVIEW_WORDS - 50), notes: words(50) })).toBe(true);
+    expect(personIsIndexable({ ...nobody, bio: words(MIN_REVIEW_WORDS - 51), notes: words(50) })).toBe(false);
   });
 
-  it("offers anyone we wrote about, credits or none", () => {
-    expect(personIsIndexable({ ...nobody, bio: "Ours." })).toBe(true);
-    expect(personIsIndexable({ ...nobody, notes: "Ours." })).toBe(true);
+  it("offers the subject of a post", () => {
     expect(personIsIndexable({ ...nobody, writtenAbout: 1 })).toBe(true);
   });
 
-  it("has a sitemap clause for every way a page qualifies", () => {
-    // Four ways in the predicate, four in the query. Add one to either and
-    // this is the reminder to add it to the other.
-    expect(indexablePerson([]).OR).toHaveLength(4);
+  it("has a sitemap clause for every field the rule reads", () => {
+    expect(maybeIndexablePerson.OR).toHaveLength(Object.keys(nobody).length);
   });
 });

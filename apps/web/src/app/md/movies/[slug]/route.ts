@@ -5,6 +5,7 @@
 import { prisma } from "@cinepixo/db";
 import { markdownResponse, movieToMarkdown, notFoundMarkdown } from "@/lib/markdown-export";
 import { mergeCast } from "@/lib/merge-cast";
+import { movieIsIndexable } from "@/lib/movie-index";
 import { absUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ const include = {
       slug: true,
       title: true,
       rating: true,
+      content: true,
       verdict: true,
       publishedAt: true,
       author: { select: { username: true, displayName: true } },
@@ -58,6 +60,6 @@ export async function GET(
       crew: movie.crew.map((c) => ({ ...c, personSlug: c.person?.slug })),
       topics: movie.topics.map((mt) => ({ ...mt.topic, note: mt.note })),
     }),
-    { canonicalPath: `/movies/${movie.slug}` },
+    { canonicalPath: `/movies/${movie.slug}`, noIndex: !movieIsIndexable(movie) },
   );
 }

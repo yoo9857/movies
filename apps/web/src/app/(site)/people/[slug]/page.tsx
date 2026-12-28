@@ -16,7 +16,6 @@ import { Collaborators, type Collaborator } from "@/components/person/Collaborat
 import { PersonStats, type RatedFilm } from "@/components/person/PersonStats";
 import { isArchivedPost } from "@/lib/news-archive";
 import { personIsIndexable } from "@/lib/people-index";
-import { reviewIsIndexable } from "@/lib/review-index";
 import { rankedRoles } from "@/lib/person-roles";
 import {
   absUrl,
@@ -64,7 +63,7 @@ const movieSelect = {
   releaseDate: true,
   reviews: {
     where: { status: "PUBLISHED" as const },
-    select: { rating: true, content: true },
+    select: { rating: true },
   },
 };
 
@@ -282,7 +281,7 @@ export async function generateMetadata(props: {
   // thousands of those arrived with the bulk credit import, and offering them
   // as destinations is how a domain becomes a directory. Reachable and crawled
   // onward from; not submitted. The sitemap applies the same rule, and a page
-  // graduates the moment someone writes about one of their films.
+  // graduates the moment someone writes about them.
   //
   // A portrait used to count, back when 173 of them existed and importing one
   // meant someone had chosen this person. The portrait pass then filled 27,000,
@@ -291,17 +290,12 @@ export async function generateMetadata(props: {
   // anything" failed before it. An imported photograph is not a reason to read
   // a page, so it no longer makes one indexable. It still renders.
   //
-  // "Credited on a reviewed film" was the next proxy to fail: a review is
-  // about a film's director and its leads, not its call sheet. The rule now
-  // lives in lib/people-index.ts, shared with the sitemap.
+  // "Credited on a reviewed film" and "directed one" failed after it. The rule
+  // lives in lib/people-index.ts, shared with the sitemap and the `.md` twin.
   const ours = personIsIndexable({
     bio: person.bio,
     notes: person.notes,
     writtenAbout: (await getWritingAbout(person.id)).filter((p) => !isArchivedPost(p)).length,
-    crewRoles: person.crewRoles.map((c) => ({
-      job: c.job,
-      reviewed: c.movie.reviews.some(reviewIsIndexable),
-    })),
   });
 
   return pageMetadata({

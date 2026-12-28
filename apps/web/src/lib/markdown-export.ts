@@ -791,7 +791,8 @@ export function criticToMarkdown(critic: CriticExport): string {
  * cannot carry a `<link rel="canonical">`, so the answer is the HTTP header form:
  * the same mechanism a PDF uses, understood by Google since 2011.
  *
- * It is deliberately still `index, follow` rather than `noindex`. These documents
+ * Where the page itself is indexable it is deliberately still `index, follow`
+ * rather than `noindex`; where the page is `noindex`, pass `noIndex`. These documents
  * exist to be fetched and quoted by answer engines — that is the whole reason
  * they are outside `/api/` and allowed in robots.txt — and `noindex` would tell
  * some of those crawlers to drop them. A canonical consolidates the ranking onto

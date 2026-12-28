@@ -1,5 +1,6 @@
 import { prisma } from "@cinepixo/db";
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { Poster } from "@/components/Poster";
@@ -62,7 +63,8 @@ function runtime(seconds: number): string {
 interface Card {
   slug: string;
   title: string;
-  releaseDate: Date | null;
+  /** A string once it has been through `unstable_cache`. */
+  releaseDate: Date | string | null;
   image: string | null;
   posterPath: string | null;
   seconds: number | null;
@@ -70,10 +72,13 @@ interface Card {
 }
 
 function WatchCard({ film, kind }: { film: Card; kind: "film" | "trailer" }) {
-  const year = film.releaseDate?.getUTCFullYear();
+  const year = film.releaseDate ? new Date(film.releaseDate).getUTCFullYear() : null;
   return (
     <Link
       href={`/movies/${film.slug}`}
+      // Two hundred cards: prefetching each on scroll spends the visitor's nginx
+      // allowance and the next click answers 503.
+      prefetch={false}
       className="group flex flex-col rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent-dim"
     >
       <span className="relative block overflow-hidden rounded-lg">
@@ -105,30 +110,38 @@ function WatchCard({ film, kind }: { film: Card; kind: "film" | "trailer" }) {
   );
 }
 
-export default async function WatchPage() {
-  const select = {
-    slug: true,
-    title: true,
-    releaseDate: true,
-    image: true,
-    posterPath: true,
-  } as const;
+const select = {
+  slug: true,
+  title: true,
+  releaseDate: true,
+  image: true,
+  posterPath: true,
+} as const;
 
-  const [films, trailers] = await Promise.all([
-    prisma.movie.findMany({
-      where: { filmFile: { not: null } },
-      orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
-      take: 120,
-      select: { ...select, filmFileDuration: true, filmFileLicense: true },
-    }),
-    prisma.movie.findMany({
-      // A film already on the top shelf is not repeated on the bottom one.
-      where: { trailerFile: { not: null }, filmFile: null },
-      orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
-      take: 240,
-      select: { ...select, trailerFileDuration: true, trailerFileLicense: true },
-    }),
-  ]);
+/** Both shelves scan the whole library, and change only when an import runs. */
+const shelves = unstable_cache(
+  () =>
+    Promise.all([
+      prisma.movie.findMany({
+        where: { filmFile: { not: null } },
+        orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
+        take: 120,
+        select: { ...select, filmFileDuration: true, filmFileLicense: true },
+      }),
+      prisma.movie.findMany({
+        // A film already on the top shelf is not repeated on the bottom one.
+        where: { trailerFile: { not: null }, filmFile: null },
+        orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
+        take: 240,
+        select: { ...select, trailerFileDuration: true, trailerFileLicense: true },
+      }),
+    ]),
+  ["watch-shelves"],
+  { revalidate: 600 },
+);
+
+export default async function WatchPage() {
+  const [films, trailers] = await shelves();
 
   const filmCards: Card[] = films.map((f) => ({
     ...f,

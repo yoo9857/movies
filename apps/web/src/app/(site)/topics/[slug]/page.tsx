@@ -196,6 +196,7 @@ export default async function TopicPage(props: { params: Promise<{ slug: string 
                   <Link
                     key={f.movie.id}
                     href={`/movies/${f.movie.slug}`}
+                    prefetch={false}
                     className="group flex gap-4 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-accent-dim"
                   >
                     <Poster

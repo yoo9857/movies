@@ -172,6 +172,7 @@ export default async function SearchPage(props: {
               <li key={r.slug}>
                 <Link
                   href={`/reviews/${r.slug}`}
+                  prefetch={false}
                   className="group flex items-center justify-between gap-4 rounded-lg border border-line bg-surface px-4 py-3 transition-colors hover:border-accent-dim"
                 >
                   <div className="min-w-0">
@@ -213,6 +214,7 @@ export default async function SearchPage(props: {
                 <Link
                   key={p.id}
                   href={`/people/${p.slug}`}
+                  prefetch={false}
                   className="group flex items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-4 transition-colors hover:border-accent-dim"
                 >
                   <PersonPortrait person={p} size={34} />
@@ -238,7 +240,7 @@ export default async function SearchPage(props: {
           <h2 className="text-sm font-semibold uppercase text-muted">Movies</h2>
           <div className="mt-3 grid grid-cols-3 gap-4 sm:grid-cols-5">
             {movies.map((m) => (
-              <Link key={m.id} href={`/movies/${m.slug}`} className="group">
+              <Link key={m.id} href={`/movies/${m.slug}`} prefetch={false} className="group">
                 <Poster
                   path={m.posterPath}
                   image={m.image}
@@ -265,6 +267,7 @@ export default async function SearchPage(props: {
               <li key={t.slug}>
                 <Link
                   href={`/topics/${t.slug}`}
+                  prefetch={false}
                   className="group block rounded-lg border border-line bg-surface px-4 py-3 transition-colors hover:border-accent-dim"
                 >
                   <p className="flex items-baseline gap-2">
@@ -296,6 +299,7 @@ export default async function SearchPage(props: {
               <li key={c.slug}>
                 <Link
                   href={`/critics/${c.slug}`}
+                  prefetch={false}
                   className="group block rounded-lg border border-line bg-surface px-4 py-3 transition-colors hover:border-accent-dim"
                 >
                   <p className="font-medium group-hover:text-accent transition-colors">{c.name}</p>

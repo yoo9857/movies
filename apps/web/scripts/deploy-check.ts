@@ -239,6 +239,11 @@ const notIndexable = (body: string): string | null => {
   return /nofollow/.test(robots) ? `robots says "${robots}" — must stay "follow"` : null;
 };
 
+const noindexHeader = (_body: string, res: Response): string | null => {
+  const robots = res.headers.get("x-robots-tag");
+  return robots?.includes("noindex") ? null : `X-Robots-Tag is "${robots}", but the page is noindex`;
+};
+
 const CHECKS: Check[] = [
   {
     path: "/ads.txt",
@@ -257,7 +262,9 @@ const CHECKS: Check[] = [
   // Only the shape: the news archive is out of this file, so it is legitimately
   // empty until a post is published under the new desk.
   { path: "/sitemaps/blog.xml", expect: contains("<urlset") },
-  { path: "/sitemaps/people.xml", expect: contains("<urlset", "/people/") },
+  // Only the shape: a person is submitted once there is prose about them, and
+  // it is legitimate for nobody to qualify (lib/people-index.ts).
+  { path: "/sitemaps/people.xml", expect: contains("<urlset") },
   { path: "/feed.xml", expect: contains("<rss", "rel=\"self\"") },
   { path: "/feed.json", expect: contains("\"version\"", "jsonfeed") },
   { path: "/blog/feed.xml", expect: contains("<rss", "Off Camera") },
@@ -298,6 +305,10 @@ const CHECKS: Check[] = [
   { path: "/movies?genre=Drama&decade=1990", expect: notIndexable },
   { path: "/people", expect: indexable },
   { path: "/people?letter=A", expect: notIndexable },
+  // A thin page's Markdown twin and share card must not be the copy that gets
+  // indexed. Both were, until 2026-12-28.
+  { path: "/people/peter-nelson.md", expect: noindexHeader },
+  { path: "/people/peter-nelson", expect: notIndexable },
   { path: "/about", expect: contains("About CinePixo") },
   { path: "/contact", expect: contains("Contact") },
   { path: "/privacy", expect: contains("Privacy Policy") },
@@ -365,7 +376,7 @@ async function checkPeopleSample(): Promise<{ checked: number; failures: string[
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map((match) => match[1].replaceAll("&amp;", "&"))
     .filter((url) => new URL(url).pathname.startsWith("/people/"));
-  if (urls.length === 0) return { checked: 0, failures: ["people sitemap has no person URLs"] };
+  if (urls.length === 0) return { checked: 0, failures: [] };
   if (urls.length > 50_000) {
     return { checked: 0, failures: [`people sitemap exceeds the 50,000 URL limit (${urls.length})`] };
   }

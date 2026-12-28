@@ -10,6 +10,7 @@
 import { prisma } from "@cinepixo/db";
 import { slugSchema } from "@cinepixo/shared";
 import { markdownResponse, notFoundMarkdown, reviewToMarkdown } from "@/lib/markdown-export";
+import { reviewIsIndexable } from "@/lib/review-index";
 
 export const dynamic = "force-dynamic";
 
@@ -33,5 +34,6 @@ export async function GET(
 
   return markdownResponse(reviewToMarkdown(review), {
     canonicalPath: `/reviews/${review.slug}`,
+    noIndex: !reviewIsIndexable(review),
   });
 }

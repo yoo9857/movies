@@ -37,6 +37,7 @@ export function PersonCard({ person }: { person: PersonCardData }) {
   return (
     <Link
       href={`/people/${person.slug}`}
+      prefetch={false}
       className="group flex flex-col items-center rounded-xl border border-line bg-surface p-4 text-center transition-colors hover:border-accent-dim"
     >
       <PersonPortrait

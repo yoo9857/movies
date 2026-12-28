@@ -262,11 +262,10 @@ blocked by robots.txt never reads the tag inside the page.
 
 Everything derived from the bulk Wikidata import is `noindex, follow` until somebody
 writes about it. A film page earns indexing with a published review or a place on an
-editorial axis; a person, with our prose or a reviewed film of theirs. The same rule
-governs the **listings** that enumerate them (`src/lib/browse-index.ts`): a browse
-state is indexable only where the sitemap submits it — `/movies`, `/movies?genre=`
-and `/movies?decade=` at page one, and `/people` bare. Pagination, genre×decade
-cross-sections, and the people directory's role and alphabet slices stay walkable
+editorial axis; a person, with 150 words of our prose or a post about them. A page's
+`.md` rendition follows its page. The same rule governs the **listings** that enumerate them (`src/lib/browse-index.ts`): a browse
+state is indexable only where the sitemap submits it — `/movies` and `/people`,
+bare. Pagination, genres, decades, and the people directory's role and alphabet slices stay walkable
 and unindexed; sort order and view mode canonicalise away entirely. Without that
 last part the library offered crawlers tens of thousands of URLs holding thirty rows
 of an import apiece. `test/browse-index.test.ts` pins both directions and

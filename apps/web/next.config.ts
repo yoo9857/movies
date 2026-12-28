@@ -90,6 +90,12 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
+      // A generated share card is not a page. Google crawled them as URLs and
+      // reported them under "crawled, not indexed"; unfurlers ignore this header.
+      ...["movies", "people"].map((section) => ({
+        source: `/${section}/:slug/:card(opengraph-image.*)`,
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+      })),
     ];
   },
   async rewrites() {

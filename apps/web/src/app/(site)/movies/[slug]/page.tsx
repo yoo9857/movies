@@ -42,7 +42,7 @@ import {
 import { mergeCast } from "@/lib/merge-cast";
 import { similarFilms } from "@/lib/similar-films";
 import { ratedByPeople } from "@/lib/house-voices";
-import { reviewIsIndexable } from "@/lib/review-index";
+import { movieIsIndexable } from "@/lib/movie-index";
 
 export const dynamic = "force-dynamic";
 
@@ -157,7 +157,7 @@ export async function generateMetadata(props: {
      * `noindex, follow` — reachable, browsable, linked, crawled onward from, and
      * not offered as a destination. The sitemap applies the same rule.
      */
-    noIndex: !movie.reviews.some(reviewIsIndexable) && movie.topics.length === 0,
+    noIndex: !movieIsIndexable(movie),
     // No `images`: the segment's `opengraph-image.tsx` draws the house card,
     // which carries the fandom score a bare still cannot.
 

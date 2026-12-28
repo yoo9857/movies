@@ -21,7 +21,7 @@ import { prisma } from "@cinepixo/db";
 import { postCategorySlug } from "@cinepixo/shared";
 import { NOT_ARCHIVED } from "@/lib/news-archive";
 import { bylinePortrait } from "@/lib/house-voices";
-import { indexablePerson } from "@/lib/people-index";
+import { COUNTED_POST, maybeIndexablePerson, personIsIndexable } from "@/lib/people-index";
 import { bodyPictureUrls } from "@/lib/post-visuals";
 import { MIN_REVIEW_WORDS, reviewIsIndexable, reviewWordCount } from "@/lib/review-index";
 import { absUrl, backdropUrl, posterUrl } from "@/lib/seo";
@@ -55,7 +55,7 @@ function newest(dates: (Date | null | undefined)[]): Date | undefined {
   return latest;
 }
 
-/** Reviews long enough to be offered — and to make a film or a person offered. */
+/** Reviews long enough to be offered — and to make a film or a writer offered. */
 async function indexableReviewIds(): Promise<string[]> {
   const rows = await prisma.review.findMany({
     where: { status: "PUBLISHED" },
@@ -124,6 +124,15 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       }));
     }
     case "movies": {
+      // The ids first: asked as two `some` clauses under an OR, PostgreSQL walked
+      // all 124,000 films to find 86 (407 ms against 3 ms, 2026-12-28).
+      const [reviewed, onAxis] = await Promise.all([
+        prisma.review.findMany({
+          where: { id: { in: await indexableReviewIds() } },
+          select: { movieId: true },
+        }),
+        prisma.movieTopic.findMany({ select: { movieId: true } }),
+      ]);
       const movies = await prisma.movie.findMany({
         // Only films carrying something of ours — a published review, or a place
         // on an editorial axis. The library itself is six figures deep and grows
@@ -131,9 +140,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         // tens of thousands of pages that restate a database. The page metadata
         // marks those `noindex, follow` for the same reason; a film joins this
         // file the moment someone writes about it.
-        where: {
-          OR: [{ reviews: { some: { id: { in: await indexableReviewIds() } } } }, { topics: { some: {} } }],
-        },
+        where: { id: { in: [...new Set([...reviewed, ...onAxis].map((r) => r.movieId))] } },
         orderBy: { updatedAt: "desc" },
         select: {
           slug: true,
@@ -182,11 +189,19 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
       // database with photographs attached. A portrait is not writing. It
       // renders on the page; it does not put the page in the sitemap.
       const people = await prisma.person.findMany({
-        where: indexablePerson(await indexableReviewIds()),
+        where: maybeIndexablePerson,
         orderBy: { updatedAt: "desc" },
-        select: { slug: true, updatedAt: true, image: true },
+        select: {
+          slug: true,
+          updatedAt: true,
+          image: true,
+          bio: true,
+          notes: true,
+          _count: { select: { posts: { where: COUNTED_POST } } },
+        },
       });
-      return people.map((p) => ({
+      const offered = people.filter((p) => personIsIndexable({ ...p, writtenAbout: p._count.posts }));
+      return offered.map((p) => ({
         url: absUrl(`/people/${p.slug}`),
         lastModified: p.updatedAt,
         changeFrequency: "monthly",
@@ -359,7 +374,10 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         // The blog's own feed. Listed because it is a distinct, subscribable
         // resource — the site feed interleaves reviews and topic essays, which
         // is not what someone following Off Camera asked for.
-        { url: absUrl("/blog/feed.xml"), lastModified: post?.updatedAt, changeFrequency: "daily", priority: 0.4 },
+        // Not while it is empty: every post was unpublished on 2026-12-25.
+        ...(post
+          ? [{ url: absUrl("/blog/feed.xml"), lastModified: post.updatedAt, changeFrequency: "daily" as const, priority: 0.4 }]
+          : []),
         { url: absUrl("/movies"), lastModified: movie?.updatedAt, changeFrequency: "weekly", priority: 0.8 },
         { url: absUrl("/people"), lastModified: person?.updatedAt, changeFrequency: "weekly", priority: 0.6 },
         { url: absUrl("/topics"), lastModified: topic?.updatedAt, changeFrequency: "weekly", priority: 0.7 },

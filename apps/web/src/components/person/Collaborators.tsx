@@ -41,6 +41,7 @@ export function Collaborators({ people }: { people: Collaborator[] }) {
           <li key={c.slug}>
             <Link
               href={`/people/${c.slug}`}
+              prefetch={false}
               title={c.titles.join(" · ")}
               className="group flex items-center gap-2.5 rounded-lg py-1.5 transition-colors hover:bg-surface/60"
             >

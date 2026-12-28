@@ -287,6 +287,7 @@ export default async function StatsPage() {
                   <Link
                     key={d.id}
                     href={`/movies/${d.slug}`}
+                    prefetch={false}
                     className="group grid grid-cols-[minmax(0,10rem)_1fr_3.5rem] items-center gap-3 text-sm"
                   >
                     <span className="truncate text-muted group-hover:text-foreground transition-colors">

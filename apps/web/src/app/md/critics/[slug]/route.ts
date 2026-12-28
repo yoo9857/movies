@@ -5,6 +5,7 @@
 // rel="canonical"` back at the HTML page so the pair never competes.
 import { prisma } from "@cinepixo/db";
 import { criticToMarkdown, markdownResponse, notFoundMarkdown } from "@/lib/markdown-export";
+import { MIN_REVIEW_WORDS, reviewWordCount } from "@/lib/review-index";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,9 @@ export async function GET(
       avatarSourceUrl: critic.avatarSourceUrl,
       updatedAt: critic.updatedAt,
     }),
-    { canonicalPath: `/critics/${critic.slug}` },
+    {
+      canonicalPath: `/critics/${critic.slug}`,
+      noIndex: reviewWordCount(critic.bio ?? "") < MIN_REVIEW_WORDS,
+    },
   );
 }
