@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** A film asked for by name and not on the shelf — point at the shelf. */
 export default function MovieNotFound() {

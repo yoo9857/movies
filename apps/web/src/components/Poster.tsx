@@ -3,18 +3,16 @@ import Image from "next/image";
 /**
  * A film poster at an honest resolution.
  *
- * TMDB serves fixed variants, and Next.js optimises whatever we point it at, so
- * asking for w342 to fill a 28px avatar slot wastes the fetch twice over. The
- * caller states how wide the poster will actually render and gets the smallest
- * variant that covers it on a 2× screen.
+ * The browser picks between the stored widths (`lib/image-sizes.ts`) by how wide the
+ * poster will be on the page, so `shown` is that width and not the file's.
  */
 const VARIANTS = {
   /** thumbnails, list rows, author cards — up to ~92px wide */
-  thumb: { file: "w185", w: 185, h: 278 },
+  thumb: { w: 185, h: 278, shown: "92px" },
   /** grid cards and rails — up to ~170px wide */
-  card: { file: "w342", w: 342, h: 513 },
+  card: { w: 342, h: 513, shown: "170px" },
   /** the large poster on a detail page */
-  hero: { file: "w500", w: 500, h: 750 },
+  hero: { w: 500, h: 750, shown: "250px" },
 } as const;
 
 /**
@@ -169,8 +167,9 @@ export function Poster({
   genres?: string[];
   className?: string;
   size?: keyof typeof VARIANTS;
-  /** CSS `sizes`; without it the browser assumes the full viewport width */
+  /** CSS `sizes`, when the poster is wider or narrower than its `size` usually is. */
   sizes?: string;
+  /** On screen as the page opens: fetch it now, before the ones further down. */
   priority?: boolean;
 }) {
   const v = VARIANTS[size];
@@ -182,8 +181,9 @@ export function Poster({
         alt={`${title} poster`}
         width={v.w}
         height={v.h}
-        sizes={sizes ?? `${v.w}px`}
-        priority={priority}
+        sizes={sizes ?? v.shown}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         className={`object-cover ${className}`}
       />
     );

@@ -8,7 +8,7 @@ import {
 } from "@cinepixo/shared";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { NOT_ARCHIVED } from "@/lib/news-archive";
 import { PostRow } from "@/components/blog/PostRow";

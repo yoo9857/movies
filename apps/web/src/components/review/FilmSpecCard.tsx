@@ -1,7 +1,7 @@
 // The film under review, as a spec card inside the article — poster plus the
 // facts a reader wants before the first paragraph. Built from the linked movie,
 // so authors never retype it.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Poster } from "../Poster";
 
 export interface FilmSpec {

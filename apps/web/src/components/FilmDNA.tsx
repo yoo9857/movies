@@ -2,7 +2,7 @@
 // together, and the films the same people made. Every line carries its
 // evidence — a name, a count, a span of years — and nothing is generated prose.
 // Data and rules: `lib/film-dna.ts`.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { unstable_cache } from "next/cache";
 import { Poster } from "@/components/Poster";
 import { SectionHead } from "@/components/ReelDivider";
@@ -47,7 +47,7 @@ export async function FilmDNA({
               {JOB_LABEL[p.job] ?? p.job}
             </dt>
             <dd>
-              <Link prefetch={false} href={`/people/${p.slug}`} className="hover:text-accent">
+              <Link href={`/people/${p.slug}`} className="hover:text-accent">
                 {p.name}
               </Link>
             </dd>
@@ -63,11 +63,11 @@ export async function FilmDNA({
           <ul className="mt-2 space-y-1.5 text-sm">
             {dna.partnerships.map((p) => (
               <li key={`${p.director.slug}-${p.partner.slug}-${p.role}`}>
-                <Link prefetch={false} href={`/people/${p.director.slug}`} className="hover:text-accent">
+                <Link href={`/people/${p.director.slug}`} className="hover:text-accent">
                   {p.director.name}
                 </Link>{" "}
                 <span className="text-muted">×</span>{" "}
-                <Link prefetch={false} href={`/people/${p.partner.slug}`} className="hover:text-accent">
+                <Link href={`/people/${p.partner.slug}`} className="hover:text-accent">
                   {p.partner.name}
                 </Link>{" "}
                 <span className="text-muted">
@@ -81,7 +81,7 @@ export async function FilmDNA({
       )}
 
       <p className="mt-3 text-xs">
-        <Link prefetch={false} href="/craft-partnerships" className="text-accent hover:opacity-80">
+        <Link href="/craft-partnerships" className="text-accent hover:opacity-80">
           Every director partnership, by decade →
         </Link>
       </p>
@@ -94,7 +94,7 @@ export async function FilmDNA({
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {dna.related.map((f) => (
               <li key={f.slug}>
-                <Link prefetch={false}
+                <Link
                   href={`/movies/${f.slug}`}
                   className="group flex gap-3 rounded-lg border border-line p-2 hover:border-accent-dim"
                 >

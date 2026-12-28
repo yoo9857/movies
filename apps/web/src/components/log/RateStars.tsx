@@ -18,7 +18,8 @@ export function RateStars({
   disabled?: boolean;
   small?: boolean;
 }) {
-  const box = small ? "h-6 w-6" : "h-10 w-10";
+  // Half a star is a button, and a finger needs 24 pixels of it.
+  const box = small ? "h-6 w-6" : "h-12 w-12";
   return (
     <div role="group" aria-label={`Rate ${label}`} className="inline-flex">
       {[1, 2, 3, 4, 5].map((star) => {

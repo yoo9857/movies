@@ -1,5 +1,5 @@
 import { toStarScale } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /**
  * How this site's readers actually rate the work — the part no encyclopedia has.
@@ -88,7 +88,6 @@ export function PersonStats({ films }: { films: RatedFilm[] }) {
               <Link
                 key={f.slug}
                 href={`/movies/${f.slug}`}
-                prefetch={false}
                 className="group grid grid-cols-[3rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm"
               >
                 <span className="font-mono text-[11px] text-muted tabular-nums">

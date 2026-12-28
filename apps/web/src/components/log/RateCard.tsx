@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { Poster } from "@/components/Poster";
 import { saveLog } from "./FilmLogBox";
@@ -24,7 +24,7 @@ export function RateCard({
 
   return (
     <li>
-      <Link href={`/movies/${film.slug}`} prefetch={false} className="group block">
+      <Link href={`/movies/${film.slug}`} className="group block">
         <Poster
           path={null}
           image={film.image}

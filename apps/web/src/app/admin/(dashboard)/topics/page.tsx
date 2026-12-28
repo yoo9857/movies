@@ -1,6 +1,6 @@
 import { prisma } from "@cinepixo/db";
 import { TOPIC_KIND_LABELS, type TopicKind } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { DeleteTopicButton } from "@/components/admin/DeleteTopicButton";
 
 /**

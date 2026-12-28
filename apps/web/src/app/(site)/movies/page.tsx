@@ -1,7 +1,7 @@
 import { toStarScale } from "@cinepixo/shared";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
+import { Backdrop } from "@/components/Backdrop";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { MovieCard } from "@/components/MovieCard";
@@ -232,19 +232,13 @@ export default async function MoviesPage(props: {
 
       {/* Editor's pick — asymmetric entry before the index */}
       {featured && featured.count > 0 && (
-        <Link prefetch={false}
+        <Link
           href={`/movies/${featured.slug}`}
           className="group relative mt-8 block overflow-hidden rounded-2xl border border-line"
         >
           <div className="relative min-h-[13rem]">
             {featured.image ? (
-              <Image
-                src={featured.image}
-                alt=""
-                fill
-                sizes="(max-width: 1024px) 100vw, 1024px"
-                className="scale-110 object-cover opacity-25 blur-xl transition-opacity group-hover:opacity-35"
-              />
+              <Backdrop image={featured.image} className="opacity-25 transition-opacity group-hover:opacity-35" />
             ) : (
               <div className="absolute inset-0 bg-surface" />
             )}
@@ -292,6 +286,7 @@ export default async function MoviesPage(props: {
             <MovieCard
               key={m.id}
               movie={cardData(m)}
+              priority={i < 4}
               rank={sort === "fandom" && m.count > 0 ? i + 1 : undefined}
             />
           ))}
@@ -300,7 +295,7 @@ export default async function MoviesPage(props: {
         /* Credits-roll index — default view */
         <div className="mt-8 border-t border-line">
           {listed.map((m, i) => (
-            <Link prefetch={false}
+            <Link
               key={m.id}
               href={`/movies/${m.slug}`}
               className="group grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 border-b border-line py-3.5 pl-1 pr-2 transition-colors hover:bg-surface/60 sm:grid-cols-[3rem_minmax(0,1fr)_8rem_auto]"
@@ -348,7 +343,7 @@ export default async function MoviesPage(props: {
           aria-label="Pagination"
         >
           {page > 1 ? (
-            <Link prefetch={false}
+            <Link
               href={qs({ page: String(page - 1) })}
               className="text-muted transition-colors hover:text-foreground"
             >
@@ -361,7 +356,7 @@ export default async function MoviesPage(props: {
             {page} / {totalPages}
           </span>
           {page < totalPages ? (
-            <Link prefetch={false}
+            <Link
               href={qs({ page: String(page + 1) })}
               className="text-muted transition-colors hover:text-foreground"
             >

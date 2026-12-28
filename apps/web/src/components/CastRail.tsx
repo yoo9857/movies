@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { PersonPortrait } from "./PersonPortrait";
 import { SectionHead } from "./ReelDivider";
 
@@ -41,7 +41,7 @@ export function CastRail({ cast }: { cast: CastEntry[] }) {
           // A credit we have a page for becomes a way in to the criticism on
           // that person; one we don't is still readable, just not a dead link.
           return c.person ? (
-            <Link prefetch={false} key={c.id} href={`/people/${c.person.slug}`} className="group w-24">
+            <Link key={c.id} href={`/people/${c.person.slug}`} className="group w-24">
               <figure>{portrait}{caption}</figure>
             </Link>
           ) : (

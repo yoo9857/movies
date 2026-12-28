@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { TopicForm } from "@/components/admin/TopicForm";
 
 export const dynamic = "force-dynamic";

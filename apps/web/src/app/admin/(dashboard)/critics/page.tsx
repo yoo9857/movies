@@ -1,5 +1,5 @@
 import { prisma } from "@cinepixo/db";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { DeleteCriticButton } from "@/components/admin/DeleteCriticButton";
 
 export const dynamic = "force-dynamic";

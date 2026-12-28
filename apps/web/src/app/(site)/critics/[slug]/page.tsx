@@ -106,7 +106,8 @@ export default async function CriticPage(props: { params: Promise<{ slug: string
               alt={critic.name}
               fill
               sizes="112px"
-              priority
+              loading="eager"
+              fetchPriority="high"
               className="object-cover object-top"
             />
           </span>

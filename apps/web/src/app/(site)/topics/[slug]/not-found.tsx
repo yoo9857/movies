@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** A topic that was never written, or was retired. */
 export default function TopicNotFound() {

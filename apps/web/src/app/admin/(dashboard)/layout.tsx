@@ -1,6 +1,6 @@
 // Server-side auth boundary for every admin page (NOT just the proxy).
 import { prisma } from "@cinepixo/db";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/admin/LogoutButton";
 import { getCurrentUser } from "@/lib/auth";

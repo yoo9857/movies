@@ -2,7 +2,7 @@
 // about a director or an actor that a filmography lists but never answers.
 // Every row links to the films themselves (/together), so the count is evidence,
 // not decoration. Data: `collaborators()` in lib/partnerships.ts.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { unstable_cache } from "next/cache";
 import { collaborators, roleLabel } from "@/lib/partnerships";
 
@@ -28,7 +28,7 @@ export async function FrequentCollaborators({
     <section>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Frequent collaborators</h2>
-        <Link prefetch={false} href={`/together?a=${slug}`} className="text-xs text-accent hover:opacity-80">
+        <Link href={`/together?a=${slug}`} className="text-xs text-accent hover:opacity-80">
           Films with someone else →
         </Link>
       </div>
@@ -41,13 +41,12 @@ export async function FrequentCollaborators({
           {rows.map((r) => (
             <li key={r.slug} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
               <span>
-                <Link prefetch={false} href={`/people/${r.slug}`} className="font-medium hover:text-accent">
+                <Link href={`/people/${r.slug}`} className="font-medium hover:text-accent">
                   {r.name}
                 </Link>
                 <span className="ml-2 font-mono text-[11px] text-muted">{roleLabel([r.role])}</span>
               </span>
               <Link
-                prefetch={false}
                 href={`/together?a=${slug}&b=${r.slug}`}
                 className="font-mono text-xs text-muted hover:text-accent"
               >

@@ -22,7 +22,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkCjkFriendlyGfmStrikethrough from "remark-cjk-friendly-gfm-strikethrough";
 import remarkGfm from "remark-gfm";
-import { headingSlug } from "@cinepixo/shared";
+import { headingSlug } from "@cinepixo/shared/text";
 import { instagramEmbedUrl, xStatusId, youtubeVideoId } from "@/lib/post-image-sources";
 import { SocialEmbed } from "../SocialEmbed";
 import { TrailerEmbed } from "../TrailerEmbed";

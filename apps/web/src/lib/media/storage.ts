@@ -13,6 +13,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { sizedName } from "@/lib/image-sizes";
 
 const S3_ENDPOINT = process.env.S3_ENDPOINT;
 const S3_REGION = process.env.S3_REGION ?? "us-east-1";
@@ -152,12 +153,9 @@ export async function deleteByUrl(url: string | null | undefined): Promise<void>
       // The key is the whole path the URL asks for, prefix included — the same
       // string `objectKey` wrote. Taken from the URL rather than rebuilt, so a
       // delete cannot drift from a put.
-      await client.send(
-        new DeleteObjectCommand({
-          Bucket: S3_BUCKET!,
-          Key: new URL(url).pathname.replace(/^\/+/, ""),
-        }),
-      );
+      const key = new URL(url).pathname.replace(/^\/+/, "");
+      const keys = [key, sizedName(key, "small"), sizedName(key, "tiny")].filter((k) => k !== null);
+      await Promise.all(keys.map((Key) => client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET!, Key }))));
       return;
     }
     if (url.startsWith(`${LOCAL_PREFIX}/`)) {

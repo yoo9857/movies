@@ -1,6 +1,6 @@
 // The front page's way into the credits tools: four partnerships, each with
 // its evidence, and the two pages that answer the same question for anyone else.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { CRAFTS, type FeaturedPartnership } from "@/lib/partnerships";
 
 export function PartnershipsBand({ pairs }: { pairs: FeaturedPartnership[] }) {
@@ -25,11 +25,11 @@ export function PartnershipsBand({ pairs }: { pairs: FeaturedPartnership[] }) {
             className="grid gap-x-8 gap-y-1.5 py-5 sm:grid-cols-[1fr_auto]"
           >
             <p className="text-xl font-semibold tracking-tight sm:text-2xl">
-              <Link prefetch={false} href={`/people/${p.director.slug}`} className="hover:text-accent">
+              <Link href={`/people/${p.director.slug}`} className="hover:text-accent">
                 {p.director.name}
               </Link>{" "}
               <span className="font-normal text-muted">×</span>{" "}
-              <Link prefetch={false} href={`/people/${p.partner.slug}`} className="hover:text-accent">
+              <Link href={`/people/${p.partner.slug}`} className="hover:text-accent">
                 {p.partner.name}
               </Link>
             </p>
@@ -42,7 +42,6 @@ export function PartnershipsBand({ pairs }: { pairs: FeaturedPartnership[] }) {
                 <span key={f.slug}>
                   {i > 0 && " · "}
                   <Link
-                    prefetch={false}
                     href={`/movies/${f.slug}`}
                     className="text-foreground/85 hover:text-accent"
                   >

@@ -1,5 +1,5 @@
 import { prisma } from "@cinepixo/db";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { PostForm } from "@/components/admin/PostForm";
 

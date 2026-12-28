@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { FILM_NOTE_MAX } from "./text";
+
+export * from "./text";
 
 // ── Optional free text ───────────────────────────────────────────
 
@@ -99,8 +102,6 @@ export type ReviewInput = z.infer<typeof reviewInputSchema>;
 
 // ── A member's record of a film ─────────────────────────────────
 
-export const FILM_NOTE_MAX = 200;
-
 /** Every field optional: a press on a star sends the rating alone. `null` clears. */
 export const filmLogInputSchema = z.object({
   rating: ratingSchema.nullable().optional(),
@@ -158,59 +159,6 @@ export type ReportInput = z.infer<typeof reportInputSchema>;
 
 /** Asked again, because a phone left on a table is signed in. */
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(128) });
-
-// ── Reading helpers ──────────────────────────────────────────────
-
-// Words per minute for prose; deliberately conservative for criticism.
-const WPM = 220;
-
-export function readingMinutes(markdown: string): number {
-  const words = markdown
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/[#>*_`~\[\]()!|:-]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-  // CJK has no spaces — count characters and treat ~500/min
-  const cjk = (markdown.match(/[ㄱ-힝一-鿿぀-ヿ]/g) ?? []).length;
-  const minutes = words / WPM + cjk / 500;
-  return Math.max(1, Math.round(minutes));
-}
-
-export function countWords(markdown: string): number {
-  const latin = markdown.trim().split(/\s+/).filter(Boolean).length;
-  const cjk = (markdown.match(/[ㄱ-힝一-鿿぀-ヿ]/g) ?? []).length;
-  return cjk > latin ? cjk : latin;
-}
-
-// Section headings (## / ###) for the table of contents. Slugs match the ids
-// the renderer assigns, so anchors line up.
-export function headingSlug(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9가-힣\s-]/g, "")
-    .trim()
-    .replace(/\s+/g, "-")
-    .slice(0, 80);
-}
-
-export function extractHeadings(markdown: string): { level: 2 | 3; text: string; id: string }[] {
-  const out: { level: 2 | 3; text: string; id: string }[] = [];
-  const seen = new Map<string, number>();
-  // ignore headings inside fenced code
-  const body = markdown.replace(/```[\s\S]*?```/g, "");
-  for (const line of body.split("\n")) {
-    const m = /^(##|###)\s+(.+?)\s*$/.exec(line);
-    if (!m) continue;
-    const text = m[2].replace(/[*_`]/g, "").trim();
-    let id = headingSlug(text) || "section";
-    const n = seen.get(id) ?? 0;
-    seen.set(id, n + 1);
-    if (n > 0) id = `${id}-${n + 1}`;
-    out.push({ level: m[1] === "##" ? 2 : 3, text, id });
-  }
-  return out;
-}
 
 // ── Critics ──────────────────────────────────────────────────────
 

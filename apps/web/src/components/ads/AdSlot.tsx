@@ -35,7 +35,8 @@ export function AdSlot({
   const pushed = useRef(false);
 
   useEffect(() => {
-    if (!ADSENSE_CLIENT || pushed.current) return;
+    // Without a slot there is no unit on the page, and asking for one is an error.
+    if (!ADSENSE_CLIENT || !slot || pushed.current) return;
     // React 18/19 mounts effects twice in development; pushing the same slot
     // twice makes AdSense log "already have ads in them" and fill neither.
     pushed.current = true;
@@ -44,7 +45,7 @@ export function AdSlot({
     } catch {
       // A blocked or failed ad is not an error the reader should ever see.
     }
-  }, []);
+  }, [slot]);
 
   if (!ADSENSE_CLIENT || !slot) return null;
 

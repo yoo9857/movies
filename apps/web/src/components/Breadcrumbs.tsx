@@ -4,7 +4,7 @@
 // answer engine summarising a page uses the trail to state where it sits. So
 // the markup and the structured data are always emitted together — see
 // `breadcrumbNode` in lib/seo.
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { Crumb } from "@/lib/seo";
 
 export function Breadcrumbs({ trail }: { trail: readonly Crumb[] }) {

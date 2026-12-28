@@ -1,5 +1,5 @@
 import { prisma } from "@cinepixo/db";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { EnrichAllButton } from "@/components/admin/EnrichAllButton";
 import { ImportPortraitsButton } from "@/components/admin/ImportPortraitsButton";
 import { PersonPhotoManager } from "@/components/admin/PersonPhotoManager";

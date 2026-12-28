@@ -53,6 +53,8 @@ film's official site. Archive or rights-holder artwork researched by an
 operator goes through `npm run posters -- --sources=../../deploy-jobs/movie-artwork-sources.json`.
 Each sourced job must name a matching Wikidata or IMDb identity and carries its
 credit, rights statement, and source page into the movie row.
+Every poster and portrait is stored in three sizes; `npm run image-sizes` makes the
+ones that are missing (`-- --dry` counts them, `-- --check` asks for each picture in use).
 Official trailers researched directly from a distributor or studio channel go
 through `npm run db:import-trailers -- --sources=../../deploy-jobs/movie-trailer-sources.json`.
 That lane rechecks the live YouTube title and channel through oEmbed, rejects

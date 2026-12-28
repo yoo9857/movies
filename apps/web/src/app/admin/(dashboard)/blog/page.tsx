@@ -1,6 +1,6 @@
 import { prisma } from "@cinepixo/db";
 import { POST_CATEGORY_LABELS, POST_FORMAT_LABELS, SOURCED_CATEGORIES } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { DeletePostButton } from "@/components/admin/DeletePostButton";
 
 /**

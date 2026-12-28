@@ -9,7 +9,7 @@
  * replaces it with the site-wide error screen. For navigation. This keeps the
  * blast radius where it belongs.
  */
-import Link from "next/link";
+import Link from "@/components/Link";
 
 export default function Error({ reset }: { error: Error; reset: () => void }) {
   return (

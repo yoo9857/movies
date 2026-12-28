@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { Poster } from "@/components/Poster";
 import { ReelDivider, SectionHead } from "@/components/ReelDivider";
@@ -78,7 +78,6 @@ function WatchCard({ film, kind }: { film: Card; kind: "film" | "trailer" }) {
       href={`/movies/${film.slug}`}
       // Two hundred cards: prefetching each on scroll spends the visitor's nginx
       // allowance and the next click answers 503.
-      prefetch={false}
       className="group flex flex-col rounded-xl border border-line bg-surface p-3 transition-colors hover:border-accent-dim"
     >
       <span className="relative block overflow-hidden rounded-lg">

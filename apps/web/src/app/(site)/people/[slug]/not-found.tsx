@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** Nobody by that name in the credits. */
 export default function PersonNotFound() {

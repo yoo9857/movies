@@ -1,6 +1,6 @@
 import { prisma } from "@cinepixo/db";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, putPublicObject } from "@/lib/media/storage";
 import { SITE_AGENT } from "@cinepixo/shared";
 
 /**
@@ -219,11 +219,7 @@ GROUP BY ?film`);
         if (src) {
           const buf = await fetchRemoteImage(src);
           const processed = await processImage(buf, { fullWidth: 780 });
-          const url = await putPublicObject(
-            buildKey("films", processed.ext),
-            processed.full.data,
-            processed.contentType,
-          );
+          const url = await putArtwork("films", processed);
           data.image = url;
           data.imageCredit = "© the film's rights holders";
           data.imageLicense = "Poster shown for identification";

@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { getCurrentUser } from "@/lib/auth";
 import { HeaderChrome } from "./HeaderChrome";
 import { SearchBox } from "./SearchBox";
@@ -35,7 +35,7 @@ export async function SiteHeader() {
               alt=""
               width={160}
               height={160}
-              priority
+              loading="eager"
               className="h-7 w-7 object-contain"
             />
             <span className="text-lg font-bold tracking-tight">

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /**
  * The browse controls, as three things instead of one wall.
@@ -76,7 +76,6 @@ export function MovieFilterBar({
         {activeGenre && (
           <Link
             href={href({ genre: undefined, page: undefined })}
-            prefetch={false}
             className="group inline-flex items-center gap-1.5 rounded-full border border-accent-dim bg-accent/10 px-2.5 py-0.5 text-xs text-accent"
           >
             {activeGenre}
@@ -89,7 +88,6 @@ export function MovieFilterBar({
         {activeDecade != null && (
           <Link
             href={href({ decade: undefined, page: undefined })}
-            prefetch={false}
             className="group inline-flex items-center gap-1.5 rounded-full border border-accent-dim bg-accent/10 px-2.5 py-0.5 font-mono text-xs text-accent"
           >
             {activeDecade}s
@@ -102,7 +100,6 @@ export function MovieFilterBar({
         {filtered && (
           <Link
             href={href({ genre: undefined, decade: undefined, page: undefined })}
-            prefetch={false}
             className="ml-auto text-xs text-muted underline underline-offset-2 hover:text-foreground"
           >
             Clear filters
@@ -117,7 +114,6 @@ export function MovieFilterBar({
           <div className="cx-rail flex gap-1.5 pb-1">
             <Link
               href={href({ genre: undefined, page: undefined })}
-              prefetch={false}
               aria-current={!activeGenre ? "true" : undefined}
               className={`${chip} ${!activeGenre ? chipOn : chipOff}`}
             >
@@ -129,7 +125,6 @@ export function MovieFilterBar({
                 <Link
                   key={g}
                   href={href({ genre: on ? undefined : g, page: undefined })}
-                  prefetch={false}
                   aria-current={on ? "true" : undefined}
                   className={`${chip} ${on ? chipOn : chipOff}`}
                 >
@@ -145,7 +140,6 @@ export function MovieFilterBar({
           <div className="cx-rail flex gap-1.5 pb-1">
             <Link
               href={href({ decade: undefined, page: undefined })}
-              prefetch={false}
               aria-current={activeDecade == null ? "true" : undefined}
               className={`${chip} font-mono ${activeDecade == null ? chipOn : chipOff}`}
             >
@@ -157,7 +151,6 @@ export function MovieFilterBar({
                 <Link
                   key={d}
                   href={href({ decade: on ? undefined : String(d), page: undefined })}
-                  prefetch={false}
                   aria-current={on ? "true" : undefined}
                   className={`${chip} font-mono ${on ? chipOn : chipOff}`}
                 >
@@ -183,7 +176,6 @@ export function MovieFilterBar({
               <Link
                 key={key}
                 href={href({ sort: key })}
-                prefetch={false}
                 aria-current={on ? "true" : undefined}
                 className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
                   i > 0 ? "border-l border-line" : ""
@@ -197,7 +189,6 @@ export function MovieFilterBar({
 
         <Link
           href={href({ view: activeView === "grid" ? "index" : undefined })}
-          prefetch={false}
           className="ml-auto rounded-lg border border-line px-3 py-1.5 font-mono text-xs uppercase tracking-wide text-muted transition-colors hover:border-accent-dim hover:text-foreground"
         >
           {activeView === "grid" ? "⊟ Compare" : "⊞ Posters"}

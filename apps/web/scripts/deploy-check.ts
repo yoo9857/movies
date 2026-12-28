@@ -50,6 +50,8 @@ interface Check {
   expect?: (body: string, res: Response) => string | null;
   /** A 404 here is a finding, not a failure — some surfaces are optional. */
   optional?: boolean;
+  /** The answer it must give, when that is not a success. */
+  status?: number;
   /** Repeat database-backed pages to catch intermittent 5xx responses. */
   attempts?: number;
 }
@@ -100,7 +102,8 @@ async function checkPictureSample(): Promise<{ checked: number; failures: string
       /* the surface checks report an unreachable page */
     }
   }
-  const sample = [...urls].slice(0, 60);
+  // Three sizes of a picture are three objects, and the small ones are what pages show.
+  const sample = [...urls].slice(0, 180);
   const failures: string[] = [];
   await Promise.all(
     sample.map(async (u) => {
@@ -324,6 +327,8 @@ const CHECKS: Check[] = [
   { path: "/search?q=load", expect: contains("/movies/the-lord-of-the-rings-", "Did you mean") },
   // The record box is streamed in after the page.
   { path: "/movies/heat-1995", expect: contains("Seen it?", "4.5 stars") },
+  // 200 here means that something streams before the page knows its film (CLAUDE.md).
+  { path: "/movies/no-such-film-1901", status: 404 },
   // A thin page's Markdown twin and share card must not be the copy that gets
   // indexed. Both were, until 2026-12-28.
   { path: "/people/peter-nelson.md", expect: noindexHeader },
@@ -383,7 +388,7 @@ async function run(check: Check): Promise<string | null> {
       return `could not be reached${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
     }
     if (res.status === 404 && check.optional) return "not configured";
-    if (!res.ok) return `answered ${res.status}${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
+    if (check.status ? res.status !== check.status : !res.ok) return `answered ${res.status}${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
     const body = await res.text();
     if (!body.trim()) return `answered empty${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
     const problem = streamedRenderProblem(body) ?? check.expect?.(body, res) ?? null;

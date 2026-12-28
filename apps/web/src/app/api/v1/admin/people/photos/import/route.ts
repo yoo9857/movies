@@ -2,8 +2,8 @@ import { prisma } from "@cinepixo/db";
 import { z } from "zod";
 import { handle, json, requireSameOrigin } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, putPublicObject } from "@/lib/media/storage";
 
 /**
  * Turn the profile paths we hold into portraits we own — a batch at a time.
@@ -53,11 +53,7 @@ export const POST = handle(async (request: Request) => {
         `https://image.tmdb.org/t/p/original${person.tmdbProfilePath}`,
       );
       const image = await processImage(buf, { fullWidth: 640, square: true });
-      const url = await putPublicObject(
-        buildKey("people", image.ext),
-        image.full.data,
-        image.contentType,
-      );
+      const url = await putArtwork("people", image);
       await prisma.person.update({ where: { id: person.id }, data: { image: url } });
       imported.push(person.name);
     } catch (e) {

@@ -2,8 +2,9 @@ import { prisma } from "@cinepixo/db";
 import { z } from "zod";
 import { handle, json, requireSameOrigin } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, deleteByUrl, putPublicObject } from "@/lib/media/storage";
+import { deleteByUrl } from "@/lib/media/storage";
 import { foldName } from "@/lib/monogram";
 import { enrich, searchPeople } from "@/lib/wikimedia";
 
@@ -156,11 +157,7 @@ export const POST = handle(async (request: Request) => {
         try {
           const buf = await fetchRemoteImage(found.image.url);
           const processed = await processImage(buf, { fullWidth: 640, square: true });
-          const url = await putPublicObject(
-            buildKey("people", processed.ext),
-            processed.full.data,
-            processed.contentType,
-          );
+          const url = await putArtwork("people", processed);
           if (person.image && person.image !== url) await deleteByUrl(person.image);
           image = url;
           credit = {

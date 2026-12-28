@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** A post that was never published, or was withdrawn. */
 export default function PostNotFound() {

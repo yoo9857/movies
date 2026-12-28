@@ -2,10 +2,10 @@
 
 // "Seen it?": one press on the stars is a saved record. The line, the day and
 // the privacy switch come after, for whoever wants them.
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { FILM_NOTE_MAX } from "@cinepixo/shared";
+import { FILM_NOTE_MAX } from "@cinepixo/shared/text";
 import { RateStars } from "./RateStars";
 
 export interface MyLog {
@@ -162,7 +162,7 @@ export function FilmLogBox({
             {isPublic
               ? "Your score counts here and your line shows with your name. The date is only for you."
               : "Nobody else sees this record."}{" "}
-            <Link href={`/write?movie=${movieId}`} prefetch={false} className="text-accent hover:opacity-80">
+            <Link href={`/write?movie=${movieId}`} className="text-accent hover:opacity-80">
               Say more in a review
             </Link>
           </p>

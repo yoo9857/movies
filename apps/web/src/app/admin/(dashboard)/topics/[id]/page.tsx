@@ -1,6 +1,6 @@
 import { prisma } from "@cinepixo/db";
 import { TOPIC_KIND_LABELS } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { TopicFilmPicker } from "@/components/admin/TopicFilmPicker";
 import { TopicForm } from "@/components/admin/TopicForm";

@@ -14,7 +14,7 @@ import type { Metadata } from "next";
 import { bylineName, bylinePortrait, HOUSE_VOICE_LABEL, HOUSE_VOICE_NOTE, isHouseVoice } from "@/lib/house-voices";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { Suspense, cache } from "react";
 import { AdSlot } from "@/components/ads/AdSlot";
@@ -401,7 +401,7 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
             href={`#${h.id}`}
             className="flex gap-2.5 text-muted transition-colors hover:text-accent"
           >
-            <span className="font-mono text-[11px] tabular-nums opacity-60">
+            <span className="font-mono text-[11px] tabular-nums">
               {String(i + 1).padStart(2, "0")}
             </span>
             <span>{h.text}</span>
@@ -501,7 +501,8 @@ export default async function PostPage(props: { params: Promise<{ slug: string }
                 alt={post.imageAlt ?? ""}
                 width={1200}
                 height={800}
-                priority
+                loading="eager"
+                fetchPriority="high"
                 sizes="(min-width: 768px) 48rem, 100vw"
                 className="w-full rounded-xl border border-line object-cover"
               />

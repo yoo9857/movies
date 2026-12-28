@@ -1,7 +1,7 @@
 "use client";
 
-// Cinema billboard: the backdrop still is the LCP image, then the film's
-// trailer fades in behind the copy — muted, looping, chrome-free.
+// Cinema billboard: the film's own light behind the copy, then its trailer fades in
+// over it behind the copy — muted, looping, chrome-free.
 //
 // Deliberate constraints:
 //  · desktop only (≥1024px) — never burn mobile data on an ambient video
@@ -10,7 +10,7 @@
 //    Lighthouse stay clean; CSP allows only youtube-nocookie frames
 //  · sound is off until the viewer asks for it (a user gesture reloads the
 //    frame unmuted, which is what browsers require anyway)
-import Image from "next/image";
+import { Backdrop } from "@/components/Backdrop";
 import { useEffect, useRef, useState } from "react";
 
 export function BillboardMedia({
@@ -64,17 +64,13 @@ function NativeBillboard({
   return (
     <>
       {image ? (
-        <Image
-          src={image}
-          alt=""
-          fill
-          priority
-          sizes="100vw"
+        <Backdrop
+          image={image}
           style={{ opacity: playing ? 0 : 0.3 }}
           // A brisk fade: our own file starts fast, so a second-long crossfade
           // reads as lag rather than atmosphere. The embed path keeps its slow
           // fade — there it is still doing the work of hiding a player.
-          className={`scale-125 object-cover blur-2xl transition-opacity duration-[400ms] ${playing ? "" : "cx-kenburns"}`}
+          className={`transition-opacity duration-[400ms] ${playing ? "" : "cx-kenburns"}`}
         />
       ) : (
         <div className="absolute inset-0 bg-surface" />
@@ -216,7 +212,6 @@ function EmbedBillboard({
 
   // Our own artwork only (posters are portrait, so they sit blurred behind the
   // copy rather than pretending to be a backdrop). No third-party stills.
-  const still = image ? { src: image, blur: true } : null;
 
   // Gated on showVideo (false during SSR), so window is safe to touch here.
   const embed =
@@ -234,17 +229,11 @@ function EmbedBillboard({
       {/* Still frame — always rendered, so the billboard never flashes empty.
           Opacity is inline, not a utility class: two opacity-* classes would
           collide in the cascade and leave the still ghosting under the video. */}
-      {still ? (
-        <Image
-          src={still.src}
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          style={{ opacity: ready ? 0 : still.blur ? 0.3 : 0.62 }}
-          className={`object-cover transition-opacity duration-1000 ${
-            still.blur ? "scale-125 blur-2xl" : ""
-          } ${showVideo ? "" : "cx-kenburns"}`}
+      {image ? (
+        <Backdrop
+          image={image}
+          style={{ opacity: ready ? 0 : 0.3 }}
+          className={`transition-opacity duration-1000 ${showVideo ? "" : "cx-kenburns"}`}
         />
       ) : (
         <div className="absolute inset-0 bg-surface" />

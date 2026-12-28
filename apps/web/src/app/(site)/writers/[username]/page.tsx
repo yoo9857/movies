@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import { toStarScale, usernameSchema } from "@cinepixo/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Avatar } from "@/components/Avatar";

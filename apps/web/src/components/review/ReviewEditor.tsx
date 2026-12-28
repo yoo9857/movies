@@ -1,8 +1,8 @@
 "use client";
 
-import { countWords, readingMinutes } from "@cinepixo/shared";
+import { countWords, readingMinutes } from "@cinepixo/shared/text";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import {
   useCallback,

@@ -2,8 +2,9 @@ import { prisma } from "@cinepixo/db";
 import { z } from "zod";
 import { ApiError, handle, json, parseJson, requireSameOrigin } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage, readUpload } from "@/lib/media/image";
-import { buildKey, deleteByUrl, putPublicObject } from "@/lib/media/storage";
+import { deleteByUrl } from "@/lib/media/storage";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { absUrl } from "@/lib/seo";
 
@@ -38,7 +39,7 @@ const fromUrlSchema = z.object({ url: z.string().url().max(1000), ...provenance 
 
 async function storeArtwork(buf: Buffer): Promise<{ url: string; width: number; height: number }> {
   const image = await processImage(buf, { fullWidth: 780 });
-  const url = await putPublicObject(buildKey("films", image.ext), image.full.data, image.contentType);
+  const url = await putArtwork("films", image);
   return { url, width: image.width, height: image.height };
 }
 

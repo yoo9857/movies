@@ -2,8 +2,9 @@ import { prisma } from "@cinepixo/db";
 import { z } from "zod";
 import { ApiError, handle, json, parseJson, requireSameOrigin } from "@/lib/api";
 import { requireAdmin } from "@/lib/auth";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, deleteByUrl, putPublicObject } from "@/lib/media/storage";
+import { deleteByUrl } from "@/lib/media/storage";
 import { getPersonDetail } from "@/lib/tmdb";
 
 /**
@@ -65,11 +66,7 @@ export const POST = handle(async (request: Request, ctx: { params: Promise<{ id:
         `https://image.tmdb.org/t/p/original${detail.profile_path}`,
       );
       const processed = await processImage(buf, { fullWidth: 640, square: true });
-      const url = await putPublicObject(
-        buildKey("people", processed.ext),
-        processed.full.data,
-        processed.contentType,
-      );
+      const url = await putArtwork("people", processed);
       if (person.image && person.image !== url) await deleteByUrl(person.image);
       image = url;
     } catch (e) {

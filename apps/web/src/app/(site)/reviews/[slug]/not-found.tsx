@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** A review link with nothing behind it — unpublished, deleted, or mistyped. */
 export default function ReviewNotFound() {

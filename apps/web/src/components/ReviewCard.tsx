@@ -1,5 +1,5 @@
 import { bylineName } from "@/lib/house-voices";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Poster } from "./Poster";
 import { StarRating } from "./StarRating";
 

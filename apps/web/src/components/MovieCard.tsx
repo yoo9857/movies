@@ -1,7 +1,7 @@
 // Poster-first card for browsing the library. The poster does the work; the
 // numbers ride on top of it so the card stays one object, not a stack of boxes.
 import { toStarScale } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { opening } from "@/lib/release";
 import { Poster } from "./Poster";
 
@@ -19,13 +19,13 @@ export interface MovieCardData {
   reviewCount: number;
 }
 
-export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number }) {
+export function MovieCard({ movie, rank, priority }: { movie: MovieCardData; rank?: number; priority?: boolean }) {
   const year = movie.releaseDate ? new Date(movie.releaseDate).getUTCFullYear() : null;
   const opens = opening(movie.releaseDate);
   const stars = movie.fandomAvg != null ? toStarScale(movie.fandomAvg) : null;
 
   return (
-    <Link prefetch={false} href={`/movies/${movie.slug}`} className="group block">
+    <Link href={`/movies/${movie.slug}`} className="group block">
       <div className="relative overflow-hidden rounded-xl border border-line bg-surface-raised">
         <Poster
           path={movie.posterPath}
@@ -35,6 +35,7 @@ export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number
           director={movie.director}
           genres={movie.genres}
           sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 190px"
+          priority={priority}
           className="aspect-2/3 w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
         />
 

@@ -23,8 +23,8 @@ import "../../../packages/db/prisma/env";
 import { readFile } from "node:fs/promises";
 import { prisma } from "@cinepixo/db";
 import { notAPoster, posterRatio } from "@/lib/codex-fill";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, putPublicObject } from "@/lib/media/storage";
 import { SITE_AGENT } from "@cinepixo/shared";
 
 
@@ -114,11 +114,7 @@ async function importSourcedArtwork(path: string): Promise<void> {
 
     const buf = await fetchRemoteImage(job.url);
     const processed = await processImage(buf, { fullWidth: 780 });
-    const url = await putPublicObject(
-      buildKey("films", processed.ext),
-      processed.full.data,
-      processed.contentType,
-    );
+    const url = await putArtwork("films", processed);
     await prisma.movie.update({
       where: { id: movie.id },
       data: {
@@ -379,11 +375,7 @@ async function main() {
           await new Promise((r) => setTimeout(r, PACE));
           continue;
         }
-        const url = await putPublicObject(
-          buildKey("films", processed.ext),
-          processed.full.data,
-          processed.contentType,
-        );
+        const url = await putArtwork("films", processed);
         await prisma.movie.update({
           where: { id: film.id },
           data: {

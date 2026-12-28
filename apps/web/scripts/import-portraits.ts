@@ -21,8 +21,8 @@
 // the source to hand.
 import "../../../packages/db/prisma/env";
 import { prisma } from "@cinepixo/db";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, putPublicObject } from "@/lib/media/storage";
 import { enrich } from "@/lib/wikimedia";
 
 function arg(name: string, fallback: number): number {
@@ -121,11 +121,7 @@ async function main() {
       } else if (!DRY) {
         const buf = await withRetry(() => fetchRemoteImage(found.image!.url));
         const processed = await processImage(buf, { fullWidth: 640, square: true });
-        const url = await putPublicObject(
-          buildKey("people", processed.ext),
-          processed.full.data,
-          processed.contentType,
-        );
+        const url = await putArtwork("people", processed);
         await prisma.person.update({
           where: { id: person.id },
           data: {

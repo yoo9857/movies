@@ -42,8 +42,8 @@ import {
   posterShaped,
   trailerTitleOk,
 } from "@/lib/codex-fill";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, putPublicObject } from "@/lib/media/storage";
 import { youtubeVideoId } from "@/lib/post-image-sources";
 import { extractJson } from "@/lib/vera-review";
 import { askModel } from "./model-cli";
@@ -223,7 +223,7 @@ async function fillOne(film: Film): Promise<string[]> {
         if (!posterShaped(processed.width, processed.height)) {
           notes.push(`poster: not poster-shaped ${processed.width}x${processed.height}`);
         } else if (!DRY) {
-          data.image = await putPublicObject(buildKey("films", processed.ext), processed.full.data, processed.contentType);
+          data.image = await putArtwork("films", processed);
           data.imageCredit = `© ${p.rightsHolder?.trim() || "the film's rights holders"}`;
           data.imageLicense = "Poster shown for identification";
           data.imageLicenseUrl = null;

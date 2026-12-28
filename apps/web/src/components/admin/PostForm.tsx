@@ -33,7 +33,7 @@ import {
   postFormatSchema,
   sourceHost,
 } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { RichEditor, type UploadedImage } from "@/components/review/editor/RichEditor";

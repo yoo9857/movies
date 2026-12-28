@@ -1,5 +1,5 @@
 // Hairline definition list — no boxes, credits-roll discipline.
-import Link from "next/link";
+import Link from "@/components/Link";
 
 export interface CrewEntry {
   id: string;
@@ -53,7 +53,7 @@ export function CrewList({
               <span key={c.id}>
                 {i > 0 && ", "}
                 {c.person ? (
-                  <Link prefetch={false}
+                  <Link
                     href={`/people/${c.person.slug}`}
                     className="transition-colors hover:text-accent"
                   >

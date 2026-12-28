@@ -6,10 +6,10 @@ import {
   toStarScale,
 } from "@cinepixo/shared";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { Backdrop } from "@/components/Backdrop";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { bylineName, bylinePortrait, HOUSE_VOICE_LABEL, HOUSE_VOICE_NOTE, isHouseVoice } from "@/lib/house-voices";
 import { reviewSearchTitle } from "@/lib/review-guide";
@@ -181,7 +181,7 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
             href={`#${h.id}`}
             className="flex gap-2.5 text-muted transition-colors hover:text-accent"
           >
-            <span className="font-mono text-[11px] tabular-nums opacity-60">
+            <span className="font-mono text-[11px] tabular-nums">
               {String(i + 1).padStart(2, "0")}
             </span>
             <span>{h.text}</span>
@@ -241,14 +241,7 @@ export default async function ReviewPage(props: { params: Promise<{ slug: string
       {movie.image && (
         <div className="relative -mt-[8.25rem] left-1/2 mb-8 w-screen -translate-x-1/2 lg:-mt-[5.5rem]">
           <div className="cx-beam relative h-56 overflow-hidden sm:h-72">
-            <Image
-              src={movie.image}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="scale-125 object-cover opacity-25 blur-2xl"
-            />
+            <Backdrop image={movie.image} className="opacity-25" />
             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-black/20" />
             <div className="cx-perf absolute inset-x-0 bottom-0" aria-hidden="true" />
           </div>

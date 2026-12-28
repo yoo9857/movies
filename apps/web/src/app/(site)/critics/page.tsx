@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { monogram } from "@/lib/monogram";
 import { bylinePortrait, HOUSE_VOICES } from "@/lib/house-voices";

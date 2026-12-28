@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbNode, type Crumb, graph, pageMetadata, webPageNode } from "@/lib/seo";
 import { CONTACT_EMAIL, REVISED, SITE_NAME, SITE_URL } from "@/lib/site";

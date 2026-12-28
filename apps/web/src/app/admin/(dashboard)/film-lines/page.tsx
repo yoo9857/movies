@@ -1,5 +1,5 @@
 import { prisma } from "@cinepixo/db";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { RemoveNote } from "@/components/log/RemoveNote";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function AdminFilmLinesPage() {
           {lines.map((l) => (
             <li key={l.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
               <span className="min-w-0 flex-1 basis-60 break-words">{l.note}</span>
-              <Link href={`/movies/${l.movie.slug}#seen`} prefetch={false} className="text-muted hover:text-accent">
+              <Link href={`/movies/${l.movie.slug}#seen`} className="text-muted hover:text-accent">
                 {l.movie.title}
               </Link>
               <span className="font-mono text-xs text-muted">

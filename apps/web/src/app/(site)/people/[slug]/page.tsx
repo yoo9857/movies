@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import { toStarScale } from "@cinepixo/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -643,7 +643,7 @@ export default async function PersonPage(props: { params: Promise<{ slug: string
             </h2>
             <div className="mt-3 border-t border-line">
               {filmography.map((f) => (
-                <Link prefetch={false}
+                <Link
                   key={f.movie.id}
                   href={`/movies/${f.movie.slug}`}
                   className="group grid grid-cols-[2.75rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-line py-2.5 transition-colors hover:bg-surface/60"
@@ -688,7 +688,7 @@ export default async function PersonPage(props: { params: Promise<{ slug: string
               <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
                 Criticism · {criticism.length}
               </h2>
-              <Link prefetch={false} href="/write" className="text-xs text-accent hover:opacity-80">
+              <Link href="/write" className="text-xs text-accent hover:opacity-80">
                 Write about their work →
               </Link>
             </div>
@@ -711,7 +711,7 @@ export default async function PersonPage(props: { params: Promise<{ slug: string
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
                   Away from set · {writing.length}
                 </h2>
-                <Link prefetch={false} href="/blog" className="text-xs text-accent hover:opacity-80">
+                <Link href="/blog" className="text-xs text-accent hover:opacity-80">
                   The blog →
                 </Link>
               </div>

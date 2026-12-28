@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { PersonCard } from "@/components/PersonCard";
@@ -340,7 +340,7 @@ export default async function PeoplePage(props: {
             {total.toLocaleString("en-US")} {total === 1 ? "person" : "people"} credited
           </span>
           {(activeRole || activeLetter) && (
-            <Link prefetch={false}
+            <Link
               href="/people"
               className="ml-auto text-xs text-muted underline underline-offset-2 hover:text-foreground"
             >
@@ -351,7 +351,7 @@ export default async function PeoplePage(props: {
         <div className="flex items-center gap-3">
           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">Role</span>
           <div className="cx-rail flex gap-1.5 pb-1">
-            <Link prefetch={false}
+            <Link
               href={href({ role: null })}
               aria-current={!activeRole ? "true" : undefined}
               className={`${chip} ${!activeRole ? chipOn : chipOff}`}
@@ -361,7 +361,7 @@ export default async function PeoplePage(props: {
             {DEPARTMENTS.map((d) => {
               const on = d === activeRole;
               return (
-                <Link prefetch={false}
+                <Link
                   key={d}
                   href={href({ role: on ? null : d })}
                   aria-current={on ? "true" : undefined}
@@ -387,8 +387,8 @@ export default async function PeoplePage(props: {
             {activeRole ? (activeRole === "Acting" ? "Actors" : activeRole) : "Written about"}
           </SectionHead>
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {featured.map((p) => (
-              <PersonCard key={p.slug} person={p} />
+            {featured.map((p, i) => (
+              <PersonCard key={p.slug} person={p} priority={i < 4} />
             ))}
           </div>
         </section>
@@ -412,7 +412,7 @@ export default async function PeoplePage(props: {
             const on = initial === activeLetter;
             const n = counts.get(initial) ?? 0;
             return (
-              <Link prefetch={false}
+              <Link
                 key={initial}
                 href={href({ letter: on ? null : initial })}
                 aria-current={on ? "true" : undefined}
@@ -446,7 +446,7 @@ export default async function PeoplePage(props: {
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {listed.map((p) => (
-                <Link prefetch={false}
+                <Link
                   key={p.slug}
                   href={`/people/${p.slug}`}
                   className="rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted transition-colors hover:border-accent-dim hover:text-foreground"
@@ -460,7 +460,7 @@ export default async function PeoplePage(props: {
               <p className="mt-4 text-xs text-muted">
                 Showing the first {PER_LETTER.toLocaleString("en-US")} of{" "}
                 {(counts.get(activeLetter) ?? 0).toLocaleString("en-US")} under {activeLetter}. Use{" "}
-                <Link prefetch={false} href="/search" className="text-accent hover:opacity-80">
+                <Link href="/search" className="text-accent hover:opacity-80">
                   search
                 </Link>{" "}
                 for a name.

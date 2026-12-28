@@ -4,7 +4,7 @@ import { toStarScale } from "@cinepixo/shared";
 import type { Metadata } from "next";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { BillboardMedia } from "@/components/BillboardMedia";
 import { JsonLd } from "@/components/JsonLd";
 import { Poster } from "@/components/Poster";
@@ -314,17 +314,18 @@ export default async function HomePage() {
             </Link>
           }
         >
-          {shelf.map((m) => {
+          {shelf.map((m, i) => {
               const n = m.reviews.length;
               const avgR = n > 0 ? m.reviews.reduce((s, r) => s + r.rating, 0) / n : null;
               return (
-                <Link prefetch={false} key={m.id} href={`/movies/${m.slug}`} className="group w-40">
+                <Link key={m.id} href={`/movies/${m.slug}`} className="group w-40">
                   <Poster
                     path={m.posterPath}
                     image={m.image}
                     year={m.releaseDate ? new Date(m.releaseDate).getFullYear() : null}
                     genres={m.genres}
                     title={m.title}
+                    priority={i < 3}
                     className="aspect-2/3 w-full rounded-lg border border-line shadow-lg transition-transform group-hover:scale-[1.03]"
                   />
                   <p className="mt-2 truncate text-sm group-hover:text-accent transition-colors">
@@ -355,7 +356,6 @@ export default async function HomePage() {
         >
           {railReviews.map((r, i) => (
               <Link
-                prefetch={false}
                 key={r.slug}
                 href={`/reviews/${r.slug}`}
                 className={`group relative overflow-hidden rounded-xl border border-line ${
@@ -368,7 +368,7 @@ export default async function HomePage() {
                       src={r.movie.image}
                       alt=""
                       fill
-                      sizes="(max-width: 640px) 88vw, 512px"
+                      sizes={i === 0 ? "(max-width: 640px) 88vw, 512px" : "256px"}
                       className="object-cover opacity-60 transition-all group-hover:scale-[1.04] group-hover:opacity-75"
                     />
                   ) : (
@@ -474,7 +474,7 @@ export default async function HomePage() {
           }
         >
           {topRated.map((m, i) => (
-              <Link prefetch={false} key={m.id} href={`/movies/${m.slug}`} className="group relative w-44 pl-10">
+              <Link key={m.id} href={`/movies/${m.slug}`} className="group relative w-44 pl-10">
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -left-2 bottom-4 z-0 select-none text-[7rem] font-black leading-none tracking-tighter text-transparent"
@@ -516,7 +516,6 @@ export default async function HomePage() {
           <div className="mt-4 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-line py-5">
             {critics.map((c) => (
               <Link
-                prefetch={false}
                 key={c.slug}
                 href={`/critics/${c.slug}`}
                 className="text-xl font-semibold tracking-tight text-foreground/85 transition-colors hover:text-accent sm:text-2xl"

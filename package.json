@@ -45,6 +45,7 @@
     "portraits": "npm run portraits -w web --",
     "artwork": "npm run artwork -w web --",
     "posters": "npm run posters -w web --",
+    "image-sizes": "npm run image-sizes -w web --",
     "free-films": "npm run free-films -w web --",
     "post-images": "npm run post-images -w web --",
     "repair-post-images": "npm run repair-post-images -w web --",

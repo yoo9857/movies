@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { toStarScale } from "@cinepixo/shared";
 import { PersonPortrait } from "./PersonPortrait";
 
@@ -31,18 +31,18 @@ export interface PersonCardData {
   fandomAvg: number | null;
 }
 
-export function PersonCard({ person }: { person: PersonCardData }) {
+export function PersonCard({ person, priority }: { person: PersonCardData; priority?: boolean }) {
   const stars = person.fandomAvg != null ? toStarScale(person.fandomAvg) : null;
 
   return (
     <Link
       href={`/people/${person.slug}`}
-      prefetch={false}
       className="group flex flex-col items-center rounded-xl border border-line bg-surface p-4 text-center transition-colors hover:border-accent-dim"
     >
       <PersonPortrait
         person={person}
         size={104}
+        priority={priority}
         className="transition-transform duration-300 group-hover:scale-[1.04]"
       />
 

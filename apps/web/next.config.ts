@@ -1,18 +1,5 @@
 import type { NextConfig } from "next";
-
-// Uploads live either on this origin (local driver) or on an object-storage
-// host. The image optimiser has to know which; so does the CSP, which builds
-// its own copy of this in src/lib/csp.ts because the proxy cannot import from
-// this file.
-const uploadHost = (() => {
-  const raw = process.env.S3_PUBLIC_URL;
-  if (!raw) return null;
-  try {
-    return new URL(raw).host;
-  } catch {
-    return null;
-  }
-})();
+import { FULL_WIDTH, IMAGE_SIZES } from "./src/lib/image-sizes";
 
 // The Content-Security-Policy is NOT here. It is minted per request in
 // src/proxy.ts, because AdSense only supports a nonce-based policy and a nonce
@@ -27,6 +14,10 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
+/** Public pages, by name: a route that sets its own Cache-Control must not be here. */
+const SECTIONS = "movies|people|reviews|topics|critics|writers|blog";
+const PAGES = `${SECTIONS}|search|craft-partnerships|together|watch|stats|about|editorial|contact|privacy|terms`;
+
 const nextConfig: NextConfig = {
   transpilePackages: ["@cinepixo/db", "@cinepixo/shared"],
   poweredByHeader: false, // don't advertise the framework
@@ -40,12 +31,8 @@ const nextConfig: NextConfig = {
   // crawlers robots.txt explicitly welcomes would mean courting them in one
   // file and serving them a bare shell in another.
   //
-  // What this does NOT do, verified against Next's own source: change status
-  // codes. A missing slug still answers 200 — once the shell has streamed the
-  // status is committed, and notFound() past that point renders the 404 UI and
-  // injects <meta name="robots" content="noindex"> (framework-designed, and
-  // confirmed present in our output). Search engines honour the noindex, so a
-  // soft-404 here is unindexable rather than harmful.
+  // It does not change status codes. A page answers a real 404 as long as nothing
+  // of it streams before notFound(), which is why the public pages have no loading.tsx.
   //
   // Setting the option REPLACES Next's default list, so the first line is that
   // default, verbatim (next/dist/shared/lib/router/utils/html-bots.js). The
@@ -54,20 +41,13 @@ const nextConfig: NextConfig = {
   htmlLimitedBots:
     /[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|Googlebot|GoogleOther|GPTBot|ChatGPT-User|OAI-SearchBot|ClaudeBot|Claude-Web|anthropic-ai|PerplexityBot|Amazonbot|Bytespider|meta-externalagent|CCBot|cohere-ai|Diffbot|SemrushBot|AhrefsBot|MJ12bot|DotBot/i,
   images: {
-    // Uploaded artwork is already normalized to immutable WebP objects by the
-    // ingest pipeline. Serving those objects directly also prevents an
-    // unbounded `_next/image` disk cache from stalling image delivery.
-    unoptimized: true,
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "i.ytimg.com",
-        pathname: "/vi/**",
-      },
-      ...(uploadHost
-        ? [{ protocol: "https" as const, hostname: uploadHost }]
-        : []),
-    ],
+    // Artwork is stored as immutable WebP objects, in the sizes the pages use
+    // (src/lib/image-sizes.ts), and served from the bucket. `_next/image` is never
+    // asked: it would do the work again and keep it on this server's disk.
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
+    imageSizes: [IMAGE_SIZES.small],
+    deviceSizes: [FULL_WIDTH],
   },
   async headers() {
     return [
@@ -75,6 +55,15 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      // Next marks every dynamic page `no-store`, and a page marked so cannot be kept
+      // by the browser for the back button: going back loaded it all again. A visitor
+      // who is not signed in has nothing private on these pages. Members keep
+      // `no-store`, or "back" after signing out would show their name.
+      ...["/", `/:page(${PAGES})`, `/:section(${SECTIONS})/:slug([^/.]+)`].map((source) => ({
+        source,
+        missing: [{ type: "cookie" as const, key: "cinepixo_session" }],
+        headers: [{ key: "Cache-Control", value: "private, no-cache, max-age=0, must-revalidate" }],
+      })),
       {
         // Belt and braces for the admin tree. robots.txt disallows /admin and
         // app/admin/layout.tsx sets a noindex meta tag, but a crawler that cannot

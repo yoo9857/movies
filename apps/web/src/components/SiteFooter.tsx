@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 export function SiteFooter() {
   return (
@@ -14,19 +14,19 @@ export function SiteFooter() {
           className="h-20 w-20 object-contain"
         />
         <nav className="flex flex-wrap gap-x-6 gap-y-2">
-          <Link prefetch={false} href="/reviews" className="hover:text-foreground">Reviews</Link>
-          <Link prefetch={false} href="/movies" className="hover:text-foreground">Movies</Link>
-          <Link prefetch={false} href="/watch" className="hover:text-foreground">Watch</Link>
-          <Link prefetch={false} href="/craft-partnerships" className="hover:text-foreground">Partnerships</Link>
-          <Link prefetch={false} href="/together" className="hover:text-foreground">Together</Link>
-          <Link prefetch={false} href="/critics" className="hover:text-foreground">Critics</Link>
-          <Link prefetch={false} href="/writers" className="hover:text-foreground">Writers</Link>
-          <Link prefetch={false} href="/stats" className="hover:text-foreground">Stats</Link>
-          <Link prefetch={false} href="/about" className="hover:text-foreground">About</Link>
-          <Link prefetch={false} href="/editorial" className="hover:text-foreground">Editorial Standards</Link>
-          <Link prefetch={false} href="/contact" className="hover:text-foreground">Contact</Link>
-          <Link prefetch={false} href="/privacy" className="hover:text-foreground">Privacy</Link>
-          <Link prefetch={false} href="/terms" className="hover:text-foreground">Terms</Link>
+          <Link href="/reviews" className="hover:text-foreground">Reviews</Link>
+          <Link href="/movies" className="hover:text-foreground">Movies</Link>
+          <Link href="/watch" className="hover:text-foreground">Watch</Link>
+          <Link href="/craft-partnerships" className="hover:text-foreground">Partnerships</Link>
+          <Link href="/together" className="hover:text-foreground">Together</Link>
+          <Link href="/critics" className="hover:text-foreground">Critics</Link>
+          <Link href="/writers" className="hover:text-foreground">Writers</Link>
+          <Link href="/stats" className="hover:text-foreground">Stats</Link>
+          <Link href="/about" className="hover:text-foreground">About</Link>
+          <Link href="/editorial" className="hover:text-foreground">Editorial Standards</Link>
+          <Link href="/contact" className="hover:text-foreground">Contact</Link>
+          <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+          <Link href="/terms" className="hover:text-foreground">Terms</Link>
           <a href="/feed.xml" className="hover:text-foreground">RSS</a>
         </nav>
         <p className="flex flex-wrap items-center gap-x-2">
@@ -35,7 +35,7 @@ export function SiteFooter() {
           </span>
           <span>
             Reviews by members and by labelled{" "}
-            <Link prefetch={false} href="/editorial#automation" className="hover:text-foreground">AI house voices</Link>;
+            <Link href="/editorial#automation" className="hover:text-foreground">AI house voices</Link>;
             film facts from Wikidata.
           </span>
         </p>

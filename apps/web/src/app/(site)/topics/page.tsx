@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import { TOPIC_KIND_LABELS } from "@cinepixo/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { JsonLd } from "@/components/JsonLd";
 import { ReelDivider, SectionHead } from "@/components/ReelDivider";
 import {
@@ -74,6 +74,7 @@ function TopicCard({ topic }: { topic: TopicCardData }) {
                 alt=""
                 width={28}
                 height={42}
+                sizes="28px"
                 className="h-[42px] w-[28px] rounded border border-line object-cover"
               />
             ) : null;

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /** A shelf that does not exist — the five are a fixed list. */
 export default function ShelfNotFound() {

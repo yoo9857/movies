@@ -1,5 +1,5 @@
 import { prisma } from "@cinepixo/db";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import { PersonForm } from "@/components/admin/PersonForm";
 import { PersonIdentityFinder } from "@/components/admin/PersonIdentityFinder";

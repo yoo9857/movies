@@ -2,7 +2,7 @@
 // Numbers reflect the active sort order (information, not decoration).
 import { bylineName } from "@/lib/house-voices";
 import { toStarScale } from "@cinepixo/shared";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 export interface ReviewIndexEntry {
   slug: string;

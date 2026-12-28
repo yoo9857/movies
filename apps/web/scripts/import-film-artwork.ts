@@ -21,8 +21,8 @@
 // with a file and no source.
 import "../../../packages/db/prisma/env";
 import { prisma } from "@cinepixo/db";
+import { putArtwork } from "@/lib/media/artwork";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
-import { buildKey, putPublicObject } from "@/lib/media/storage";
 import { commonsImage } from "@/lib/wikimedia";
 import { SITE_AGENT } from "@cinepixo/shared";
 
@@ -168,11 +168,7 @@ async function main() {
         // Poster-shaped, so no square crop: a poster cropped to a square is a
         // different picture. 780 is the widest size any page asks for.
         const processed = await processImage(buf, { fullWidth: 780 });
-        const url = await putPublicObject(
-          buildKey("films", processed.ext),
-          processed.full.data,
-          processed.contentType,
-        );
+        const url = await putArtwork("films", processed);
         await prisma.movie.update({
           where: { id: film.id },
           data: {

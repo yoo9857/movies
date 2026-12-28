@@ -66,7 +66,8 @@ export function PersonPortrait({
         width={size}
         height={size}
         sizes={`${size}px`}
-        priority={priority}
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         // Faces sit high in a frame; a centred square crop cuts the chin.
         className="h-full w-full object-cover object-top"
       />

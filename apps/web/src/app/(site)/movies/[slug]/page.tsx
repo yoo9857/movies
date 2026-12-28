@@ -1,10 +1,10 @@
 import { prisma } from "@cinepixo/db";
 import { TOPIC_KIND_LABELS } from "@cinepixo/shared";
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache, Suspense } from "react";
+import { Backdrop } from "@/components/Backdrop";
 import { BoxOfficeBand } from "@/components/BoxOfficeBand";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { CastRail } from "@/components/CastRail";
@@ -368,14 +368,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           {movie.image ? (
             // Our own artwork, blurred up to backdrop duty — posters are
             // portrait, and pretending otherwise reads as a stretched poster.
-            <Image
-              src={movie.image}
-              alt=""
-              fill
-              priority
-              sizes="100vw"
-              className="scale-125 object-cover opacity-25 blur-2xl"
-            />
+            <Backdrop image={movie.image} className="opacity-25" />
           ) : (
             <div className="absolute inset-0 bg-surface" />
           )}
@@ -401,7 +394,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               {!opens && (
-                <Link prefetch={false}
+                <Link
                   href={`/write?movie=${movie.id}`}
                   className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90"
                 >
@@ -466,7 +459,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
                     href={movie.overviewSourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-accent hover:opacity-80"
+                    className="text-accent underline decoration-accent/40 underline-offset-2 hover:opacity-80"
                   >
                     Wikipedia
                   </a>
@@ -492,7 +485,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
                   href={movie.imageSourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-accent hover:opacity-80"
+                  className="text-accent underline decoration-accent/40 underline-offset-2 hover:opacity-80"
                 >
                   {movie.imageCredit}
                 </a>
@@ -512,7 +505,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
                       href={movie.imageLicenseUrl}
                       target="_blank"
                       rel="license noopener noreferrer"
-                      className="text-accent hover:opacity-80"
+                      className="text-accent underline decoration-accent/40 underline-offset-2 hover:opacity-80"
                     >
                       {movie.imageLicense}
                     </a>
@@ -537,7 +530,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             <section className="mt-9">
               <SectionHead
                 action={
-                  <Link prefetch={false} href="/topics" className="font-mono text-[10px] text-muted hover:text-accent">
+                  <Link href="/topics" className="font-mono text-[10px] text-muted hover:text-accent">
                     the taxonomy ↗
                   </Link>
                 }
@@ -547,7 +540,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               <ul className="mt-3 space-y-3">
                 {topics.map((t) => (
                   <li key={t.slug} className="text-sm leading-relaxed">
-                    <Link prefetch={false}
+                    <Link
                       href={`/topics/${t.slug}`}
                       className="font-semibold transition-colors hover:text-accent"
                     >
@@ -701,7 +694,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           <SectionHead>{movie.collectionName ?? "Series"}</SectionHead>
           <div className="cx-rail mt-3">
             {seriesEntries.map((s) => (
-              <Link prefetch={false} key={s.id} href={`/movies/${s.slug}`} className="group w-28">
+              <Link key={s.id} href={`/movies/${s.slug}`} className="group w-28">
                 <Poster
                   path={s.posterPath}
                   image={s.image}
@@ -730,7 +723,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
             // Preselect this film — arriving from its own page and still having
             // to find it in the picker is a step nobody should take twice.
             opens ? undefined : (
-              <Link prefetch={false}
+              <Link
                 href={`/write?movie=${movie.id}`}
                 className="text-sm text-accent hover:opacity-80"
               >
@@ -757,7 +750,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
         <section>
           <SectionHead
             action={
-              <Link prefetch={false} href="/blog" className="text-sm text-accent hover:opacity-80">
+              <Link href="/blog" className="text-sm text-accent hover:opacity-80">
                 The blog →
               </Link>
             }
@@ -778,7 +771,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           <SectionHead>More like this</SectionHead>
           <div className="cx-rail mt-3">
             {similar.map((m) => (
-              <Link prefetch={false} key={m.id} href={`/movies/${m.slug}`} className="group w-28">
+              <Link key={m.id} href={`/movies/${m.slug}`} className="group w-28">
                 <Poster
                   path={m.posterPath}
                   image={m.image}

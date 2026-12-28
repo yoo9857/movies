@@ -220,6 +220,34 @@ body {
   }
 }
 
+/* The next page is on its way (components/Link.tsx). Most arrive before this is seen. */
+.cx-on-its-way {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  opacity: 0;
+  animation: cx-on-its-way 4s cubic-bezier(0.1, 0.7, 0.3, 1) 150ms forwards;
+}
+@keyframes cx-on-its-way {
+  from {
+    opacity: 1;
+    transform: scaleX(0.05);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-on-its-way {
+    animation-timing-function: step-end;
+    animation-duration: 1ms;
+  }
+}
+
 ::selection {
   background: var(--accent);
   color: #0b0b0f;
