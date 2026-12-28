@@ -1,0 +1,60 @@
+# Builds the iOS app and walks through it. Runs only when the app, or the shapes it
+# reads, have changed.
+name: iOS
+
+on:
+  push:
+    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kit:
+    name: logic
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test
+        working-directory: apps/ios/CinePixoKit
+
+  app:
+    name: screens
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen && xcodegen generate
+      - name: Pick a simulator
+        run: |
+          xcodebuild -version
+          id=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          echo "DEVICE=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b
+      - name: Build and walk through
+        run: |
+          set -o pipefail
+          xcodebuild test -project CinePixo.xcodeproj -scheme CinePixo -destination "id=$DEVICE" \
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning: .*CinePixo|Test Case|\\*\\* " || (grep -E "error:" build.log | sort -u | head -60; exit 1)
+      - name: Release build
+        run: xcodebuild build -project CinePixo.xcodeproj -scheme CinePixo -configuration Release -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Keep the pictures
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path screens || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: apps/ios/screens
+          if-no-files-found: ignore

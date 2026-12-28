@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# New films, once a week: everything Wikidata dates to this year or next, then
-# credits, synopses, posters and trailers for whatever is still missing them.
-# Every pass is fill-only, so a skipped or broken week is made up by the next.
+# New films, once a week: everything dated to this year or next by Wikidata, by a
+# Wikipedia or by a release list, and the dates that have moved. Then credits,
+# synopses, posters and trailers for whatever is still missing them. Every pass is
+# fill-only, so a skipped or broken week is made up by the next.
 #
 # Install (Monday 03:00 KST; this box is UTC):
 #
@@ -24,19 +25,31 @@ exec 9>"$LOGS/new-releases.lock"
 flock -n 9 || { echo "[$(date -u +%FT%TZ)] still running — skipped" >>"$LOG"; exit 0; }
 
 cd "$APP" || exit 1
-export NODE_OPTIONS="--require $APP/ops/new-releases/generic-agent.cjs"
 SINCE="$(( $(date -u +%Y) - 1 ))-07-01"
-step() { echo "── $(date -u +%FT%TZ) · $*" | cut -c1-160 >>"$LOG"; }
-run() { step "$*"; timeout 3000 npm run -s "$@" >>"$LOG" 2>&1; step "exit $?"; }
+# Each pass keeps its own output until it ends, so two at once stay readable.
+run() {
+  local out; out=$(mktemp)
+  { echo "── $(date -u +%FT%TZ) · $*" | cut -c1-160; timeout 3000 npm run -s "$@"; echo "── $(date -u +%FT%TZ) · exit $?"; } >"$out" 2>&1 9>&-
+  cat "$out" >>"$LOG"; rm -f "$out"
+}
 films() { docker exec cinepixo-postgres psql -U cinepixo -d cinepixo -Atc "select string_agg(\"wikidataId\", ',') from \"Movie\" m where \"wikidataId\" is not null and \"releaseDate\" >= '$SINCE' and $1" </dev/null; }
 
 run db:import-wikidata -- --new-releases
+
+# The article's address comes from the details pass, and posters are found in the
+# article; the people come from the credits. Three at once is the most the app's
+# database shares without queries timing out.
 QIDS=$(films 'not exists (select 1 from "MovieCrew" c where c."movieId" = m.id) and not exists (select 1 from "MovieCast" c where c."movieId" = m.id)')
-[ -n "$QIDS" ] && run db:import-wikidata-credits -- --qids="$QIDS"
-run db:import-wikidata-details -- --since="$SINCE" --limit=1500
-run posters -- --since="$SINCE" --limit=500
+[ -n "$QIDS" ] && run db:import-wikidata-credits -- --qids="$QIDS" &
+run db:import-wikidata-details -- --since="$SINCE" --limit=4000 &
+wait
+run db:import-article-credits -- --since="$SINCE"
+
 QIDS=$(films '"trailerKey" is null')
-[ -n "$QIDS" ] && run db:import-trailers -- --qids="$QIDS"
-run db:import-wikidata-people -- --limit=1500
+[ -n "$QIDS" ] && run db:import-trailers -- --qids="$QIDS" &
+run posters -- --since="$SINCE" --limit=500 &
+run db:import-wikidata-people -- --limit=1500 &
+wait
+
 run db:person-fame
-step "finished"
+echo "── $(date -u +%FT%TZ) · finished" >>"$LOG"

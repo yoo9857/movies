@@ -152,7 +152,8 @@ async function queue(state: Record<string, string>): Promise<Film[]> {
   }
   const cutoff = Date.now() - RETRY_DAYS * 86_400_000;
   const recent = new Date(Date.now() - 2 * 365 * 86_400_000);
-  const soon = new Date(Date.now() + 120 * 86_400_000);
+  // To the end of next year: a film's poster and trailer are looked for before it opens.
+  const soon = new Date(Date.UTC(new Date().getUTCFullYear() + 1, 11, 31));
   const gaps = {
     OR: [{ image: null }, { trailerKey: null, trailerFile: null }, { runtime: null }, { originalLanguage: null }],
   };

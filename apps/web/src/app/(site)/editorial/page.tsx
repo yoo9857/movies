@@ -17,11 +17,11 @@ import {
   webPageNode,
 } from "@/lib/seo";
 import { HOUSE_VOICE_LABEL } from "@/lib/house-voices";
-import { CONTACT_EMAIL, SITE_NAME } from "@/lib/site";
+import { CONTACT_EMAIL, REVISED, SITE_NAME } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-const UPDATED = "2026-12-24";
+const UPDATED = REVISED.editorial;
 const DESCRIPTION =
   "How CinePixo reports, reviews, compares and corrects its film coverage, including first-hand evidence, sources, automation and commercial disclosures.";
 

@@ -11,6 +11,7 @@
 // they can be read without parsing the body at all.
 
 import { bylineName, HOUSE_VOICE_NOTE, isHouseVoice } from "./house-voices";
+import { isAhead, releaseIso } from "./release";
 import { absUrl, isoDay, plainText } from "./seo";
 import { SITE_NAME, SITE_URL } from "./site";
 
@@ -265,7 +266,7 @@ export function movieToMarkdown(movie: MovieExport): string {
     ["title", releaseYear ? `${movie.title} (${releaseYear})` : movie.title],
     ["type", "film"],
     ["director", director],
-    ["released", isoDay(movie.releaseDate)],
+    [isAhead(movie.releaseDate) ? "expected" : "released", releaseIso(movie.releaseDate)],
     ["runtime_minutes", movie.runtime ?? undefined],
     ["certification", movie.certification],
     ["genres", [...movie.genres]],

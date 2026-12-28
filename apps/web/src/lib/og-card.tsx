@@ -79,6 +79,8 @@ async function fonts(): Promise<{ regular: Buffer; bold: Buffer }> {
 export async function ourImageAsPng(
   url: string,
   size: number,
+  /** Square unless told otherwise; a poster is taller than it is wide. */
+  height = size,
 ): Promise<string | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
@@ -86,7 +88,7 @@ export async function ourImageAsPng(
     const input = Buffer.from(await res.arrayBuffer());
     const sharp = (await import("sharp")).default;
     const png = await sharp(input)
-      .resize(size, size, { fit: "cover", position: "top" })
+      .resize(size, height, { fit: "cover", position: "top" })
       .png({ compressionLevel: 9 })
       .toBuffer();
     return `data:image/png;base64,${png.toString("base64")}`;

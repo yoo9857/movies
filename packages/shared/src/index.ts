@@ -126,6 +126,39 @@ export const filmLogInputSchema = z.object({
 });
 export type FilmLogInput = z.infer<typeof filmLogInputSchema>;
 
+// ── The app, and keeping the place civil ─────────────────────────
+
+const deviceName = z.string().trim().max(60).optional();
+export const appLoginSchema = loginSchema.extend({ device: deviceName });
+export const appRegisterSchema = registerSchema.extend({ device: deviceName });
+
+export const reportTargetSchema = z.enum(["REVIEW", "FILM_LINE", "MEMBER"]);
+export type ReportTarget = z.infer<typeof reportTargetSchema>;
+export const reportReasonSchema = z.enum(["SPAM", "HARASSMENT", "HATE", "SEXUAL", "VIOLENCE", "SPOILER", "OTHER"]);
+export type ReportReason = z.infer<typeof reportReasonSchema>;
+
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  SPAM: "Spam or promotion",
+  HARASSMENT: "Harassment or bullying",
+  HATE: "Hate speech",
+  SEXUAL: "Sexual content",
+  VIOLENCE: "Violence or threats",
+  SPOILER: "Unmarked spoiler",
+  OTHER: "Something else",
+};
+
+export const reportInputSchema = z.object({
+  targetType: reportTargetSchema,
+  /** A review's slug, a film line's id or a member's username: what the reader can see. */
+  target: z.string().min(1).max(130),
+  reason: reportReasonSchema,
+  note: optionalText(500),
+});
+export type ReportInput = z.infer<typeof reportInputSchema>;
+
+/** Asked again, because a phone left on a table is signed in. */
+export const deleteAccountSchema = z.object({ password: z.string().min(1).max(128) });
+
 // ── Reading helpers ──────────────────────────────────────────────
 
 // Words per minute for prose; deliberately conservative for criticism.
@@ -683,3 +716,10 @@ export function parseJsonArray(value: string | null | undefined): string[] {
     return [];
   }
 }
+
+/**
+ * How our scripts introduce themselves to Wikimedia and everybody else. The site
+ * is the contact Wikimedia's policy asks for; until 2026-12-28 a person's own
+ * address was pasted into twelve files and sent with every request.
+ */
+export const SITE_AGENT = "CinePixo/0.1 (https://cinepixo.com) node-fetch";

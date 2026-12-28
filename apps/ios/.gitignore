@@ -1,0 +1,6 @@
+*.xcodeproj
+CinePixo/Info.plist
+Config/Local.xcconfig
+Config/Signing.xcconfig
+.build/
+DerivedData/

@@ -25,6 +25,8 @@ import { COUNTED_POST, maybeIndexablePerson, personIsIndexable } from "@/lib/peo
 import { bodyPictureUrls } from "@/lib/post-visuals";
 import { MIN_REVIEW_WORDS, reviewIsIndexable, reviewWordCount } from "@/lib/review-index";
 import { absUrl, backdropUrl, posterUrl } from "@/lib/seo";
+import { unstable_cache } from "next/cache";
+import { REVISED } from "@/lib/site";
 
 export interface SitemapUrl {
   url: string;
@@ -221,7 +223,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
           movies: {
             orderBy: { sort: "asc" },
             take: 3,
-            select: { movie: { select: { posterPath: true } } },
+            select: { movie: { select: { image: true } } },
           },
         },
       });
@@ -230,11 +232,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         lastModified: t.updatedAt,
         changeFrequency: "monthly",
         priority: 0.6,
-        // w185 is the size the page actually renders these at; advertising a
-        // larger file would list an image that appears nowhere.
-        images: t.movies
-          .map((m) => posterUrl(m.movie.posterPath, "w185"))
-          .filter((u): u is string => Boolean(u)),
+        images: t.movies.flatMap((m) => (m.movie.image ? [absUrl(m.movie.image)] : [])),
       }));
     }
     case "critics": {
@@ -303,7 +301,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
           orderBy: { updatedAt: "desc" },
           select: { updatedAt: true },
         }),
-        prisma.movie.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
+        latestEdit("movie"),
         prisma.critic.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
         prisma.user.findFirst({
           where: {
@@ -315,7 +313,7 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
           orderBy: { updatedAt: "desc" },
           select: { updatedAt: true },
         }),
-        prisma.person.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
+        latestEdit("person"),
         prisma.topic.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
         prisma.post.findFirst({
           where: { status: "PUBLISHED" },
@@ -391,17 +389,38 @@ export async function sectionUrls(section: Section): Promise<SitemapUrl[]> {
         { url: absUrl("/craft-partnerships"), lastModified: movie?.updatedAt, changeFrequency: "weekly", priority: 0.7 },
         { url: absUrl("/together"), lastModified: new Date("2026-11-30T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
         { url: absUrl("/about"), lastModified: critic?.updatedAt, changeFrequency: "monthly", priority: 0.6 },
-        { url: absUrl("/editorial"), lastModified: new Date("2026-12-24T00:00:00.000Z"), changeFrequency: "monthly", priority: 0.6 },
+        { url: absUrl("/editorial"), lastModified: new Date(REVISED.editorial), changeFrequency: "monthly", priority: 0.6 },
         // The pages an ad network, a rights holder or a regulator looks for
         // first. Rarely changed, always present.
         { url: absUrl("/contact"), lastModified: anything, changeFrequency: "monthly", priority: 0.4 },
-        { url: absUrl("/privacy"), lastModified: anything, changeFrequency: "monthly", priority: 0.3 },
-        { url: absUrl("/terms"), lastModified: anything, changeFrequency: "monthly", priority: 0.3 },
+        { url: absUrl("/privacy"), lastModified: new Date(REVISED.privacy), changeFrequency: "monthly", priority: 0.3 },
+        { url: absUrl("/terms"), lastModified: new Date(REVISED.terms), changeFrequency: "monthly", priority: 0.3 },
         ...shelves,
       ];
     }
   }
 }
+
+/**
+ * When a film or a person last changed. Neither table has an index on it (they
+ * are the two the imports write to), so the scan is kept for the ten minutes the
+ * sitemaps are themselves cached for.
+ */
+const latestIso = unstable_cache(
+  async (table: "movie" | "person") => {
+    const { _max } =
+      table === "movie"
+        ? await prisma.movie.aggregate({ _max: { updatedAt: true } })
+        : await prisma.person.aggregate({ _max: { updatedAt: true } });
+    return _max.updatedAt?.toISOString() ?? null;
+  },
+  ["sitemap-latest-edit"],
+  { revalidate: 600 },
+);
+const latestEdit = async (table: "movie" | "person") => {
+  const iso = await latestIso(table);
+  return iso ? { updatedAt: new Date(iso) } : null;
+};
 
 /** Section lastmods for the index — one cheap query per shelf. */
 export async function sectionLastmods(): Promise<Record<Section, Date | undefined>> {
@@ -411,7 +430,7 @@ export async function sectionLastmods(): Promise<Record<Section, Date | undefine
       orderBy: { updatedAt: "desc" },
       select: { updatedAt: true },
     }),
-    prisma.movie.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
+    latestEdit("movie"),
     prisma.critic.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
     prisma.user.findFirst({
       where: {
@@ -423,7 +442,7 @@ export async function sectionLastmods(): Promise<Record<Section, Date | undefine
       orderBy: { updatedAt: "desc" },
       select: { updatedAt: true },
     }),
-    prisma.person.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
+    latestEdit("person"),
     // Only axes with films, so this matches what the topics section contains.
     prisma.topic.findFirst({
       where: { movies: { some: {} } },

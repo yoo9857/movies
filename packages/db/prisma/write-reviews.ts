@@ -307,7 +307,13 @@ async function main() {
   const films = await prisma.movie.findMany({
     where: named
       ? { slug: { in: named } }
-      : { overview: { not: null }, reviews: { none: {} } },
+      : {
+          overview: { not: null },
+          reviews: { none: {} },
+          // Vera's lane has the same floor: a model has read nothing about a film
+          // that opened last month, and nobody has seen one that opens next year.
+          releaseDate: { lte: new Date(Date.now() - 365 * 86_400_000) },
+        },
     orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
     take: named ? named.length : LIMIT,
     select: {

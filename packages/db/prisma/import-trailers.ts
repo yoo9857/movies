@@ -33,10 +33,10 @@
 import "./env";
 import { readFile } from "node:fs/promises";
 import { prisma } from "../src/index";
+import { SITE_AGENT } from "../../shared/src/index";
 
 const SPARQL = "https://query.wikidata.org/sparql";
 const OEMBED = "https://www.youtube.com/oembed";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -74,7 +74,7 @@ async function ask(query: string, attempt = 1): Promise<Binding[]> {
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query }),
     signal: AbortSignal.timeout(180_000),
@@ -164,7 +164,7 @@ async function describe(key: string, attempt = 1): Promise<Video | null> {
   let res: Response;
   try {
     res = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
       signal: AbortSignal.timeout(15_000),
     });
   } catch {

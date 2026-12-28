@@ -33,6 +33,7 @@ import {
   primaryImageId,
   webPageNode,
 } from "@/lib/seo";
+import { unstable_cache } from "next/cache";
 
 /**
  * A person, as a reference page.
@@ -126,11 +127,11 @@ const getWritingAbout = cache(async (personId: string) =>
 /**
  * Everyone else credited on the same films, ranked by how many they share.
  *
- * Aggregated here rather than in SQL: the library is small enough that one query
- * plus a map is cheaper than a raw grouped join, and it keeps the ranking rule
- * readable.
+ * Aggregated here rather than in SQL, which keeps the ranking rule readable. It
+ * reads every credit of every film they worked on, so the answer is kept a day;
+ * the film list is part of the key, and an import that adds one asks again.
  */
-const getCollaborators = cache(async (movieIds: string[], selfId: string) => {
+const getCollaborators = unstable_cache(async (movieIds: string[], selfId: string) => {
   if (movieIds.length === 0) return [];
 
   const [cast, crew] = await Promise.all([
@@ -203,7 +204,7 @@ const getCollaborators = cache(async (movieIds: string[], selfId: string) => {
     }))
     .sort((a, b) => b.sharedFilms - a.sharedFilms || a.name.localeCompare(b.name))
     .slice(0, 10);
-});
+}, ["person-works-with-v1"], { revalidate: 86_400 });
 
 const yearOf = (d: Date | null) => (d ? new Date(d).getUTCFullYear() : null);
 

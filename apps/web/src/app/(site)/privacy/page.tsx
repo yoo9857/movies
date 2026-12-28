@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbNode, type Crumb, graph, pageMetadata, webPageNode } from "@/lib/seo";
-import { CONTACT_EMAIL, SITE_NAME, SITE_URL } from "@/lib/site";
+import { CONTACT_EMAIL, REVISED, SITE_NAME, SITE_URL } from "@/lib/site";
 
 /**
  * The privacy policy, written to be true rather than to be long.
@@ -28,7 +28,7 @@ export const metadata: Metadata = pageMetadata({
 const TRAIL: Crumb[] = [{ name: "Privacy Policy" }];
 
 /** Last substantive revision. Bump when the policy changes, not on deploys. */
-const UPDATED = "2026-12-28";
+const UPDATED = REVISED.privacy;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -81,6 +81,18 @@ export default function PrivacyPage() {
           me&rdquo;; the date you watched it is never shown to anyone else. Your display name,
           avatar and biography are shown publicly because a signed review is the point of the
           site.
+        </p>
+        <p>
+          <strong>If you use the app:</strong> the same, and nothing about your phone except the
+          kind of device (&ldquo;iPhone&rdquo;), kept beside each signed-in session so that it can
+          be ended. The app carries no advertising, no analytics and no trackers. Members you
+          block and reports you send are visible to you and to the editors, never to the person
+          they are about.
+        </p>
+        <p>
+          <strong>Deleting it:</strong> you can close your account in the app or in your profile
+          here. Your films, scores, reviews and profile are deleted at once. A report you made
+          stays, without your name.
         </p>
       </Section>
 

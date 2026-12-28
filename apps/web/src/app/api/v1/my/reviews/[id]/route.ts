@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ApiError, handle, json, parseJson, requireSameOrigin } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { assertPublishingAuthor } from "@/lib/publication-author";
+import { assertOut } from "@/lib/film-out";
 
 const idSchema = z.string().min(1).max(64);
 
@@ -32,6 +33,10 @@ export const PUT = handle(async (request: Request, ctx: { params: Promise<{ id: 
 
   const input = reviewInputSchema.parse(await parseJson(request));
   await assertPublishingAuthor(user.id, input.status);
+
+  if (input.status === "PUBLISHED") {
+    assertOut(await prisma.movie.findUniqueOrThrow({ where: { id: input.movieId }, select: { releaseDate: true } }));
+  }
 
   const slugTaken = await prisma.review.findFirst({
     where: { slug: input.slug, NOT: { id: current.id } },

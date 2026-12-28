@@ -1,0 +1,7 @@
+CINEPIXO_SCHEME = https
+CINEPIXO_HOST = cinepixo.com
+CINEPIXO_BUNDLE_ID = com.cinepixo.app
+CINEPIXO_ENTITLEMENTS = CinePixo/CinePixo.entitlements
+
+// Last, so that what is in it wins. Not committed: see Local.example.xcconfig.
+#include? "Local.xcconfig"

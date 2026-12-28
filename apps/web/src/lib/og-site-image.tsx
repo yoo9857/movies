@@ -1,4 +1,5 @@
 import { prisma } from "@cinepixo/db";
+import { unstable_cache } from "next/cache";
 import { ImageResponse } from "next/og";
 import { OG_CONTENT_TYPE, OG_SIZE, SiteCard, ogFontOptions } from "@/lib/og-card";
 import { SITE_TAGLINE } from "@/lib/site";
@@ -21,14 +22,21 @@ export const alt = "CinePixo — a fandom home for lovers of film criticism";
 export const size = OG_SIZE;
 export const contentType = OG_CONTENT_TYPE;
 
-export default async function siteOgImage() {
-  const [reviews, films, people] = await Promise.all([
+/** Thirteen segments draw this card on request; three counts an hour are enough. */
+const siteCounts = unstable_cache(
+  () => Promise.all([
     prisma.review.count({ where: { status: "PUBLISHED" } }),
     prisma.movie.count(),
     prisma.person.count({
       where: { OR: [{ castRoles: { some: {} } }, { crewRoles: { some: {} } }] },
     }),
-  ]);
+  ]),
+  ["og-site-counts"],
+  { revalidate: 3600 },
+);
+
+export default async function siteOgImage() {
+  const [reviews, films, people] = await siteCounts();
 
   return new ImageResponse(
     SiteCard({ tagline: SITE_TAGLINE, reviews, films, people }),

@@ -1,0 +1,13 @@
+// Copy to Local.xcconfig, and keep only the lines you need. Debug builds only.
+
+// Your team, to run on a phone: Xcode > Settings > Accounts, the ten characters.
+CINEPIXO_TEAM = ABCDE12345
+
+// A free Apple account cannot use links from the website, and cannot take a
+// bundle id somebody else has. These two lines get it onto your own phone.
+// CINEPIXO_ENTITLEMENTS =
+// CINEPIXO_BUNDLE_ID = com.yourname.cinepixo
+
+// A server on this Mac (npm run dev), for the simulator.
+// CINEPIXO_SCHEME = http
+// CINEPIXO_HOST = localhost:3400

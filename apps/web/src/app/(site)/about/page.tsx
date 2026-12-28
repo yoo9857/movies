@@ -11,7 +11,7 @@ import {
   pageMetadata,
   webPageNode,
 } from "@/lib/seo";
-import { SITE_ABOUT } from "@/lib/site";
+import { CONTACT_EMAIL, SITE_ABOUT } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -175,8 +175,8 @@ export default async function AboutPage() {
         </h2>
         <p className="mt-4">
           CinePixo is independently run. Questions, corrections, takedown requests:{" "}
-          <a href="mailto:devoh@signpost.kr" className="text-accent hover:opacity-80">
-            devoh@signpost.kr
+          <a href={`mailto:${CONTACT_EMAIL}`} className="text-accent hover:opacity-80">
+            {CONTACT_EMAIL}
           </a>
           .
         </p>

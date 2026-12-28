@@ -39,16 +39,15 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** The departments worth offering as filters, in the order a credits roll uses. */
+/** The jobs the credits imports store (`import-wikidata-credits.ts`), in the order a roll uses. */
 const DEPARTMENTS = [
   "Acting",
   "Director",
   "Screenplay",
-  "Writer",
   "Director of Photography",
   "Original Music Composer",
   "Editor",
-  "Production Design",
+  "Producer",
 ] as const;
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"] as const;

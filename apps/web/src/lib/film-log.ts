@@ -1,11 +1,12 @@
 import { prisma } from "@cinepixo/db";
 import { unstable_cache } from "next/cache";
 import { HOUSE_VOICES } from "@/lib/house-voices";
+import { released } from "@/lib/release";
 
 /** What a film page shows of its members' records. Private ones never leave here. */
-export async function filmLogs(movieId: string) {
+export async function filmLogs(movieId: string, hiddenAuthors: string[] = []) {
   // A house voice has not seen anything.
-  const where = { movieId, isPublic: true, user: { username: { notIn: [...HOUSE_VOICES] } } };
+  const where = { movieId, isPublic: true, userId: { notIn: hiddenAuthors }, user: { username: { notIn: [...HOUSE_VOICES] } } };
   const [score, recent] = await Promise.all([
     prisma.filmLog.aggregate({ where, _avg: { rating: true }, _count: { rating: true } }),
     prisma.filmLog.findMany({
@@ -27,7 +28,7 @@ export async function filmLogs(movieId: string) {
 export const wellKnownFilms = unstable_cache(
   () =>
     prisma.movie.findMany({
-      where: { image: { not: null }, wikidataSitelinks: { gte: 50 } },
+      where: { image: { not: null }, wikidataSitelinks: { gte: 50 }, releaseDate: released() },
       orderBy: [{ wikidataSitelinks: "desc" }, { id: "asc" }],
       take: 400,
       select: { id: true, slug: true, title: true, image: true, releaseDate: true },

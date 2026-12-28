@@ -6,7 +6,7 @@
  * never came through the genre column: 351 of 124,480 films said Animation on
  * 2026-12-25, and Frozen, Shrek and Finding Nemo were not among them.
  */
-export const ANIMATED_TYPES = ["Q202866", "Q29168811", "Q20650540"] as const;
+export const ANIMATED_TYPES = ["Q202866", "Q29168811", "Q20650540", "Q138796945"] as const;
 
 /**
  * Wikidata's genres are free-form ("buddy film", "film based on literature",

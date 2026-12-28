@@ -23,9 +23,9 @@
 // man whose birthday nobody knows is asserting something it was not told.
 import "./env";
 import { prisma } from "../src/index";
+import { SITE_AGENT } from "../../shared/src/index";
 
 const ENDPOINT = "https://query.wikidata.org/sparql";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -65,7 +65,7 @@ async function ask(sparql: string, attempt = 1): Promise<Binding[]> {
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query: sparql }),
     signal: AbortSignal.timeout(180_000),

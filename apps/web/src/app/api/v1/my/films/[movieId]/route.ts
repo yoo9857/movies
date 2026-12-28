@@ -2,6 +2,7 @@ import { prisma } from "@cinepixo/db";
 import { filmLogInputSchema } from "@cinepixo/shared";
 import { ApiError, handle, json, parseJson, requireSameOrigin } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
+import { assertOut } from "@/lib/film-out";
 import { rateLimit } from "@/lib/rate-limit";
 
 type Ctx = { params: Promise<{ movieId: string }> };
@@ -18,8 +19,9 @@ export const PUT = handle(async (request: Request, ctx: Ctx) => {
     ...(watchedOn === undefined ? {} : { watchedOn: watchedOn && new Date(`${watchedOn}T00:00:00Z`) }),
   };
 
-  const movie = await prisma.movie.findUnique({ where: { id: movieId }, select: { id: true } });
+  const movie = await prisma.movie.findUnique({ where: { id: movieId }, select: { releaseDate: true } });
   if (!movie) throw new ApiError(404, "Film not found");
+  assertOut(movie);
   const log = await prisma.filmLog.upsert({
     where: { userId_movieId: { userId: user.id, movieId } },
     create: { userId: user.id, movieId, ...data },

@@ -21,6 +21,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import sharp, { type Metadata, type OutputInfo } from "sharp";
 import { ApiError } from "@/lib/api";
+import { SITE_AGENT } from "@cinepixo/shared";
 
 sharp.concurrency(1); // shared box — never fan out image work
 sharp.cache(false);
@@ -267,15 +268,6 @@ async function assertPublicHost(url: URL): Promise<void> {
 
 const MAX_REDIRECTS = 5;
 
-/**
- * Who we say we are when fetching someone else's file.
- *
- * Not politeness: Wikimedia's User-Agent policy is enforced, and an anonymous
- * bulk fetcher gets 429s — which is exactly what a portrait and artwork run hit,
- * seven films in twenty-five, until this was sent.
- */
-const IMPORT_USER_AGENT = "CinePixo/0.1 (+https://cinepixo.com; devoh@signpost.kr)";
-
 export async function fetchRemoteImage(url: string): Promise<Buffer> {
   let current: URL;
   try {
@@ -296,7 +288,9 @@ export async function fetchRemoteImage(url: string): Promise<Buffer> {
     try {
       res = await fetch(current, {
         redirect: "manual",
-        headers: { "User-Agent": IMPORT_USER_AGENT },
+        // Not politeness: Wikimedia enforces its User-Agent policy, and an anonymous
+        // bulk fetcher got 429s for seven films in twenty-five until this was sent.
+        headers: { "User-Agent": SITE_AGENT },
         signal: AbortSignal.timeout(15_000),
       });
     } catch {

@@ -59,6 +59,19 @@ const contains = (...needles: string[]) => (body: string) => {
   return missing.length === 0 ? null : `missing ${missing.map((m) => `"${m}"`).join(", ")}`;
 };
 
+/** A JSON object with every one of these keys in it. */
+const answers = (...keys: string[]) => (body: string) => {
+  let data: unknown;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return "is not JSON";
+  }
+  if (typeof data !== "object" || data === null) return "is not an object";
+  const missing = keys.filter((k) => !(k in data));
+  return missing.length === 0 ? null : `lost ${missing.join(", ")}`;
+};
+
 /**
  * Do the stored pictures the pages point at actually load?
  *
@@ -332,6 +345,16 @@ const CHECKS: Check[] = [
   // Only present once a key is configured; its absence is worth saying but is
   // not a broken deploy.
   { path: "/indexnow-key.txt", optional: true },
+  // What the iOS app reads. An installed app cannot be fixed by a deploy, so an
+  // answer that lost a field is an outage for everybody holding one.
+  { path: "/api/v1/app/config", expect: answers("minimumBuild", "termsUrl", "privacyUrl", "supportEmail") },
+  { path: "/api/v1/app/home", expect: answers("featured", "nowOut", "comingUp", "topRated", "partnerships") },
+  { path: "/api/v1/app/films?sort=upcoming", expect: answers("films", "page", "pages", "total", "facets") },
+  { path: "/api/v1/app/films/the-shawshank-redemption-1994", expect: answers("film", "cast", "crew", "reviews", "members", "webUrl") },
+  { path: "/api/v1/app/reviews", expect: answers("reviews", "page", "pages") },
+  { path: "/api/v1/app/search?q=heat", expect: answers("films", "people", "reviews") },
+  // 404 until APPLE_APP_ID is set; without it links to the site open in Safari.
+  { path: "/.well-known/apple-app-site-association", optional: true, expect: answers("applinks", "webcredentials") },
 ];
 
 async function run(check: Check): Promise<string | null> {

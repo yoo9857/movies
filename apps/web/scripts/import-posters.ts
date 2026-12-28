@@ -22,10 +22,11 @@
 import "../../../packages/db/prisma/env";
 import { readFile } from "node:fs/promises";
 import { prisma } from "@cinepixo/db";
+import { notAPoster, posterRatio } from "@/lib/codex-fill";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
 import { buildKey, putPublicObject } from "@/lib/media/storage";
+import { SITE_AGENT } from "@cinepixo/shared";
 
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -190,7 +191,7 @@ async function leadImage(articleUrl: string): Promise<string | null> {
   url.searchParams.set("formatversion", "2");
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) return null;
@@ -204,6 +205,50 @@ async function leadImage(articleUrl: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The lead images of many English articles, fifty to a request.
+ *
+ * Most new films have an article and no poster yet. Asked one at a time, with the
+ * pause a download deserves, 320 of them took ten minutes to yield six pictures.
+ */
+async function leadImages(articleUrls: string[]): Promise<Map<string, string>> {
+  const found = new Map<string, string>();
+  const byTitle = new Map(articleUrls.map((u) => [decodeURIComponent(articleTitle(u) ?? "").replace(/_/g, " "), u]));
+  byTitle.delete("");
+  const titles = [...byTitle.keys()];
+  for (let i = 0; i < titles.length; i += 50) {
+    const res = await fetch("https://en.wikipedia.org/w/api.php", {
+      method: "POST",
+      headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
+      body: new URLSearchParams({
+        action: "query", titles: titles.slice(i, i + 50).join("|"), prop: "pageimages", piprop: "original",
+        // Film posters are non-free by nature, and the default leaves those out.
+        pilicense: "any", pilimit: "50", redirects: "1", format: "json", formatversion: "2",
+      }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) {
+      console.warn(`!  lead images ${i}: HTTP ${res.status}`);
+      await new Promise((r) => setTimeout(r, (Number(res.headers.get("retry-after")) || 10) * 1000));
+      continue;
+    }
+    const { query } = (await res.json()) as {
+      query?: { pages?: { title: string; original?: { source?: string } }[]; redirects?: { from: string; to: string }[]; normalized?: { from: string; to: string }[] };
+    };
+    // Back from where a title landed to the title we asked for.
+    const asked = new Map([...(query?.redirects ?? []), ...(query?.normalized ?? [])].map((r) => [r.to, r.from]));
+    for (const page of query?.pages ?? []) {
+      const src = page.original?.source;
+      if (!src || !/\.(jpe?g|png|gif|webp|svg)$/i.test(new URL(src).pathname)) continue;
+      let title: string | undefined = page.title;
+      for (let hops = 0; title && !byTitle.has(title) && hops < 4; hops++) title = asked.get(title);
+      const article = title && byTitle.get(title);
+      if (article) found.set(article, src);
+    }
+  }
+  return found;
 }
 
 /**
@@ -230,7 +275,7 @@ SELECT ?film ?wiki WHERE {
       headers: {
         Accept: "application/sparql-results+json",
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": USER_AGENT,
+        "User-Agent": SITE_AGENT,
       },
       body: new URLSearchParams({ query }),
       signal: AbortSignal.timeout(120_000),
@@ -261,7 +306,7 @@ async function main() {
   console.log(`Wikipedia → posters: up to ${FILM ?? LIMIT}${DRY ? " (dry run)" : ""}`);
 
   const released = SINCE ? { releaseDate: { gte: new Date(SINCE) } } : {};
-  const films = await prisma.movie.findMany({
+  const waiting = await prisma.movie.findMany({
     where: FILM
       ? { slug: FILM }
       : FOREIGN
@@ -269,9 +314,13 @@ async function main() {
         : { image: null, wikipediaUrl: { not: null }, ...released },
     orderBy: [{ wikidataSitelinks: "desc" }, { releaseDate: "desc" }],
     skip: FILM ? 0 : OFFSET,
-    take: FILM ? 1 : LIMIT,
+    // Looking is cheap and downloading is not: LIMIT counts pictures.
+    take: FILM ? 1 : FOREIGN ? LIMIT : LIMIT * 10,
     select: { id: true, slug: true, title: true, wikipediaUrl: true, wikidataId: true },
   });
+  const pictures = FILM || FOREIGN ? null : await leadImages(waiting.flatMap((f) => f.wikipediaUrl ?? []));
+  const films = pictures ? waiting.filter((f) => pictures.has(f.wikipediaUrl ?? "")).slice(0, LIMIT) : waiting;
+  if (pictures) console.log(`${waiting.length} films without a poster · ${pictures.size} of their articles have a picture`);
   if (films.length === 0) {
     console.log("No film with an article is missing a poster. Nothing to do.");
     return;
@@ -293,6 +342,7 @@ async function main() {
   let stored = 0;
   let noImage = 0;
   const failed: string[] = [];
+  const notPosters: string[] = [];
 
   for (const film of films) {
     const candidates = FOREIGN
@@ -309,7 +359,7 @@ async function main() {
       let src: string | null = null;
       let from: string | null = null;
       for (const article of candidates) {
-        src = await leadImage(article);
+        src = pictures?.get(article) ?? (await leadImage(article));
         if (src) {
           from = article;
           break;
@@ -317,10 +367,18 @@ async function main() {
       }
       if (!src) {
         noImage += 1;
+      } else if (SINCE && notAPoster(src, film.title)) {
+        notPosters.push(`${film.title}: ${decodeURIComponent(new URL(src).pathname.split("/").pop() ?? "")}`);
       } else if (!DRY) {
         const buf = await fetchRemoteImage(src);
         // Poster-shaped, so no square crop; 780 is the widest size any page asks for.
         const processed = await processImage(buf, { fullWidth: 780 });
+        // Only for new films: what a silent film has is often a still, and worth keeping.
+        if (SINCE && !posterRatio(processed.width, processed.height)) {
+          notPosters.push(`${film.title}: ${processed.width}x${processed.height}`);
+          await new Promise((r) => setTimeout(r, PACE));
+          continue;
+        }
         const url = await putPublicObject(
           buildKey("films", processed.ext),
           processed.full.data,
@@ -350,6 +408,7 @@ async function main() {
 
   console.log(`\nStored ${stored} · no lead image for ${noImage} · failed ${failed.length}`);
   for (const line of failed.slice(0, 12)) console.warn(`  ${line}`);
+  if (notPosters.length > 0) console.log(`Left out ${notPosters.length} pictures that are not posters:\n  ${notPosters.slice(0, 40).join("\n  ")}`);
 }
 
 main()

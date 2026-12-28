@@ -1,4 +1,5 @@
 // Server-side auth boundary for every admin page (NOT just the proxy).
+import { prisma } from "@cinepixo/db";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/admin/LogoutButton";
@@ -11,6 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user || user.role !== "ADMIN") {
     redirect("/admin/login");
   }
+  const waiting = await prisma.contentReport.count({ where: { resolvedAt: null } });
 
   return (
     <>
@@ -27,6 +29,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </Link>
               <Link href="/admin/film-lines" className="hover:text-foreground">
                 Film lines
+              </Link>
+              <Link href="/admin/reports" className="hover:text-foreground">
+                Reports{waiting > 0 && <span className="ml-1 text-accent">{waiting}</span>}
               </Link>
               <Link href="/admin/blog" className="hover:text-foreground">
                 Blog

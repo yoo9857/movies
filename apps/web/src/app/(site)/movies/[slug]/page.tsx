@@ -41,9 +41,10 @@ import {
   webPageNode,
 } from "@/lib/seo";
 import { mergeCast } from "@/lib/merge-cast";
-import { similarFilms } from "@/lib/similar-films";
+import { similarFilmsCached } from "@/lib/similar-films";
 import { ratedByPeople } from "@/lib/house-voices";
 import { movieIsIndexable } from "@/lib/movie-index";
+import { opening } from "@/lib/release";
 
 export const dynamic = "force-dynamic";
 
@@ -198,8 +199,8 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
     .slice(0, 8);
 
   // Other films in the same franchise, if the library has any.
-  const seriesEntries = movie.collectionId
-    ? await prisma.movie.findMany({
+  const seriesQuery = movie.collectionId
+    ? prisma.movie.findMany({
         where: { collectionId: movie.collectionId, NOT: { id: movie.id } },
         orderBy: { releaseDate: "asc" },
         select: { id: true, slug: true, title: true, posterPath: true, image: true, releaseDate: true },
@@ -209,7 +210,7 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
   // Blog posts about this film — the other half of `PostMovie`. A piece links
   // here; this is the link back, and it is the only way a film page carries
   // writing that is not a scored review.
-  const writing = await prisma.post.findMany({
+  const writingQuery = prisma.post.findMany({
     where: { status: "PUBLISHED", movies: { some: { movieId: movie.id } } },
     orderBy: { publishedAt: "desc" },
     take: 4,
@@ -238,16 +239,22 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
   ].filter((s): s is { label: string; href: string } => Boolean(s));
 
   const cast = mergeCast(movie.cast);
-  const similar = await similarFilms({
-    id: movie.id,
-    genres,
-    originalLanguage: movie.originalLanguage,
-    releaseDate: movie.releaseDate,
-    castIds: movie.cast.flatMap((c) => (c.personId ? [c.personId] : [])),
-  });
+  const [seriesEntries, writing, similar] = await Promise.all([
+    seriesQuery,
+    writingQuery,
+    similarFilmsCached({
+      id: movie.id,
+      genres,
+      originalLanguage: movie.originalLanguage,
+      releaseDate: movie.releaseDate,
+      castIds: movie.cast.flatMap((c) => (c.personId ? [c.personId] : [])),
+    }),
+  ]);
+  /** "Opens 19 March 2027" while nobody can have seen it; null afterwards. */
+  const opens = opening(movie.releaseDate);
 
   const metaLine = [
-    year,
+    opens ?? year,
     movie.certification,
     movie.runtime ? `${movie.runtime} min` : null,
     genres.join(" · ") || null,
@@ -393,12 +400,14 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
               {metaLine}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Link prefetch={false}
-                href={`/write?movie=${movie.id}`}
-                className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90"
-              >
-                ✚ Write a review
-              </Link>
+              {!opens && (
+                <Link prefetch={false}
+                  href={`/write?movie=${movie.id}`}
+                  className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-black hover:opacity-90"
+                >
+                  ✚ Write a review
+                </Link>
+              )}
               {movie.collectionName && (
                 <span className="rounded-lg border border-line bg-background/50 px-5 py-2.5 text-sm font-semibold backdrop-blur">
                   {movie.collectionName}
@@ -429,9 +438,11 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
       </div>
 
       {/* ②½ A member's own score. Streamed, so it never holds up the page. */}
-      <Suspense fallback={<div className="min-h-24" />}>
-        <FilmLogSection movieId={movie.id} slug={movie.slug} title={movie.title} />
-      </Suspense>
+      {!opens && (
+        <Suspense fallback={<div className="min-h-24" />}>
+          <FilmLogSection movieId={movie.id} slug={movie.slug} title={movie.title} />
+        </Suspense>
+      )}
 
       {/* ③④ Synopsis column + credits list — 2:1 asymmetric */}
       <div className="grid gap-10 sm:grid-cols-[2fr_1fr]">
@@ -718,18 +729,22 @@ export default async function MoviePage(props: { params: Promise<{ slug: string 
           action={
             // Preselect this film — arriving from its own page and still having
             // to find it in the picker is a step nobody should take twice.
-            <Link prefetch={false}
-              href={`/write?movie=${movie.id}`}
-              className="text-sm text-accent hover:opacity-80"
-            >
-              Write yours →
-            </Link>
+            opens ? undefined : (
+              <Link prefetch={false}
+                href={`/write?movie=${movie.id}`}
+                className="text-sm text-accent hover:opacity-80"
+              >
+                Write yours →
+              </Link>
+            )
           }
         >
           Reviews · {movie.reviews.length}
         </SectionHead>
         {movie.reviews.length === 0 ? (
-          <p className="mt-4 text-muted">No reviews yet — be the first.</p>
+          <p className="mt-4 text-muted">
+            {opens ? `${opens}. Scores and reviews start then.` : "No reviews yet — be the first."}
+          </p>
         ) : (
           <div className="mt-4">
             <ReviewIndex reviews={movie.reviews} showMovie={false} />

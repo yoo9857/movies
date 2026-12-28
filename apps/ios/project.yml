@@ -1,0 +1,94 @@
+# The Xcode project, as text. `xcodegen generate` writes CinePixo.xcodeproj from
+# it; the project file itself is not committed, so it never conflicts.
+name: CinePixo
+options:
+  bundleIdPrefix: com.cinepixo
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  CinePixoKit:
+    path: CinePixoKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # From Config/Local.xcconfig or Signing.xcconfig, which are not committed.
+    DEVELOPMENT_TEAM: $(CINEPIXO_TEAM)
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+
+targets:
+  CinePixo:
+    type: application
+    platform: iOS
+    sources:
+      - path: CinePixo
+      # Answers recorded from the server, for UI tests and previews. Debug only.
+      - path: CinePixoKit/Tests/CinePixoKitTests/Fixtures/server.json
+        buildPhase: resources
+    dependencies:
+      - package: CinePixoKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CINEPIXO_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: $(CINEPIXO_ENTITLEMENTS)
+      configs:
+        Release:
+          EXCLUDED_SOURCE_FILE_NAMES: server.json
+    info:
+      path: CinePixo/Info.plist
+      properties:
+        CFBundleDisplayName: CinePixo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CinePixoBaseURL: $(CINEPIXO_SCHEME)://$(CINEPIXO_HOST)
+        # Only HTTPS, which Apple does not ask export papers for.
+        ITSAppUsesNonExemptEncryption: false
+        # Lets a debug build reach a server on this Mac. Everything else stays HTTPS.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UIUserInterfaceStyle: Dark
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.cinepixo.app
+            CFBundleURLSchemes: [cinepixo]
+
+  CinePixoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [CinePixoUITests]
+    dependencies:
+      - target: CinePixo
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  CinePixo:
+    build:
+      targets:
+        CinePixo: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [CinePixoUITests]
+    archive:
+      config: Release

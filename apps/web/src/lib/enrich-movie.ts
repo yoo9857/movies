@@ -1,6 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import { fetchRemoteImage, processImage } from "@/lib/media/image";
 import { buildKey, putPublicObject } from "@/lib/media/storage";
+import { SITE_AGENT } from "@cinepixo/shared";
 
 /**
  * One film, filled from everything the open sources will give — on demand.
@@ -20,7 +21,6 @@ import { buildKey, putPublicObject } from "@/lib/media/storage";
 const SPARQL = "https://query.wikidata.org/sparql";
 const WIKIPEDIA_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary";
 const WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 const WIKI_LICENSE = "CC BY-SA 4.0";
 
 type Binding = Record<string, { value: string } | undefined>;
@@ -31,7 +31,7 @@ async function ask(query: string): Promise<Binding[]> {
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query }),
     signal: AbortSignal.timeout(60_000),
@@ -175,7 +175,7 @@ GROUP BY ?film`);
     const title = articleTitle(articleUrl);
     if (title) {
       const res = await fetch(`${WIKIPEDIA_SUMMARY}/${encodeURIComponent(title)}`, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
         signal: AbortSignal.timeout(20_000),
       });
       if (res.ok) {
@@ -208,7 +208,7 @@ GROUP BY ?film`);
       api.searchParams.set("format", "json");
       api.searchParams.set("formatversion", "2");
       const res = await fetch(api, {
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+        headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
         signal: AbortSignal.timeout(20_000),
       });
       if (res.ok) {

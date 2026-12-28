@@ -80,11 +80,41 @@ export function pageNamesFilm(pageText: string, title: string, year: number | nu
   return [year - 1, year, year + 1].some((y) => text.includes(` ${y} `));
 }
 
-/** A theatrical one-sheet is about 2:3; allow the common 27×40 and 24×36 and a little slack. */
+/**
+ * Whether an article's lead image is something other than the film's poster, by its
+ * file name. A film still ahead of us often has a logo there, the cover of the book
+ * it comes from, or a photograph of its director at a festival: Commons holds only
+ * free files, so one from there has to name the film.
+ */
+export function notAPoster(src: string, title: string): boolean {
+  const file = decodeURIComponent(new URL(src).pathname.split("/").pop() ?? "");
+  const words = (t: string): string[] => t.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+  const name = words(file.replace(/\.\w+$/, "").replace(/([a-z])([A-Z0-9])/g, "$1 $2"));
+  if (name.includes("poster")) return false;
+  if (name.includes("logo") && !words(title).includes("logo")) return true;
+  if (/(novel|book|comic|manga|album)[ _-]*cover/i.test(file)) return true;
+  if (!src.includes("/wikipedia/commons/")) return false;
+  const wanted = words(title).filter((w) => w.length > 3);
+  return !(wanted.length > 0 ? wanted : words(title)).some((w) => name.includes(w));
+}
+
+/**
+ * A theatrical one-sheet is about 2:3; allow the common 27×40 and 24×36 and a
+ * little slack, and enough pixels to show.
+ */
 export function posterShaped(width: number, height: number): boolean {
-  if (width < 250) return false;
   const r = height / width;
-  return r >= 1.25 && r <= 1.75;
+  return width >= 250 && r >= 1.25 && r <= 1.75;
+}
+
+/**
+ * The same question of a picture from the film's own article, where the answer may
+ * be looser: many new posters are drawn 4:5 or 9:16 for a phone, Wikipedia keeps
+ * them near 250 pixels wide, and rounding makes 283×352 of 4:5.
+ */
+export function posterRatio(width: number, height: number): boolean {
+  const r = height / width;
+  return r >= 1.2 && r <= 1.8;
 }
 
 /** The runtime has to be printed on the page it was taken from. */

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AvatarUpload } from "@/components/AvatarUpload";
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { ProfileForm } from "@/components/ProfileForm";
 import { SectionHead } from "@/components/ReelDivider";
 import { getCurrentUser } from "@/lib/auth";
@@ -66,6 +67,15 @@ export default async function SettingsPage() {
             Write a review
           </Link>
         </div>
+      </section>
+
+      <section className="mt-12">
+        <SectionHead>Close your account</SectionHead>
+        <p className="mb-4 mt-4 max-w-prose text-sm leading-relaxed text-muted">
+          This deletes your films, scores, reviews, votes and profile at once. It cannot be undone, and there is no copy
+          to restore from.
+        </p>
+        <DeleteAccount />
       </section>
     </div>
   );

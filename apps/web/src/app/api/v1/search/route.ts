@@ -101,10 +101,11 @@ export const GET = handle(async (request: Request) => {
       // not have to walk a join table to answer "is this the actor I meant?".
       about: p.people.map((x) => x.person.name),
     })),
-    movies: foundMovies.map(({ id, slug, title, posterPath, releaseDate, director }) => ({
+    movies: foundMovies.map(({ id, slug, title, image, posterPath, releaseDate, director }) => ({
       id,
       slug,
       title,
+      image,
       posterPath,
       releaseDate,
       director,

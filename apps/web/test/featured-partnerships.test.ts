@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({ findPerson: vi.fn(), findFilms: vi.fn() }));
 vi.mock("@cinepixo/db", () => ({
+  Prisma: { sql: () => "" },
   prisma: { person: { findUnique: db.findPerson }, movie: { findMany: db.findFilms } },
 }));
 

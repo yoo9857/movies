@@ -4,15 +4,16 @@ A fandom home for lovers of film criticism — fans write reviews, rate films, a
 
 ## Stack
 
-- **Next.js 16.2** (App Router, Turbopack) — site + admin + REST API in one app
+- **Next.js 16** (App Router, Turbopack) — site + admin + REST API in one app
 - **Prisma 7** + **PostgreSQL 18** via the `@prisma/adapter-pg` driver adapter — bounded pool, layered statement timeouts, SQLSTATE-classified retries (`ops/postgres/README.md`)
 - **zod 4** — every API input validated
 - **jose** JWT sessions in httpOnly cookies, **scrypt** (node:crypto) password hashing
-- **TMDB** integration for movie metadata
+- Film metadata from **Wikidata** and **Wikipedia**, no key needed; a TMDB import exists for when one is set
 - npm workspaces monorepo:
 
 ```
 apps/web            Next.js app (public site, /admin, /api/v1)
+apps/ios            iPhone and iPad app (SwiftUI; see apps/ios/README.md)
 packages/db         Prisma schema, client, password hashing
 packages/shared     zod schemas + types shared with a future native app
 ```

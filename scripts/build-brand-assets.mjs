@@ -114,6 +114,11 @@ async function main() {
     // maskable needs 20% safe padding on the brand ground
     [path.join(PUB, "icon-maskable-512.png"), await fit(mark, 512, 0.2, { ...INK, alpha: 1 })],
   ];
+  // The App Store refuses an icon with an alpha channel, even a fully opaque one.
+  out.push([
+    path.join(ROOT, "apps/ios/CinePixo/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png"),
+    await sharp(await fit(mark, 1024, 0.16, { ...INK, alpha: 1 })).flatten({ background: INK }).removeAlpha().png({ compressionLevel: 9 }).toBuffer(),
+  ]);
   // favicon.ico — the one icon every browser and Google's favicon crawler ask
   // for by path, and the one that was missing from the repository: production
   // had a 256×256 single-frame file left behind by an old deploy, which any

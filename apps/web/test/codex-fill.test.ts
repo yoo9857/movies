@@ -3,6 +3,8 @@ import {
   deniedHost,
   fillAnswerSchema,
   fillPrompt,
+  notAPoster,
+  posterRatio,
   languageOk,
   pageNamesFilm,
   pageStatesRuntime,
@@ -22,6 +24,32 @@ describe("a source page must name the film", () => {
   });
   it("refuses a page missing a title word", () => {
     expect(pageNamesFilm("Coyote documentary 2026", "Coyote vs. Acme", 2026)).toBe(false);
+  });
+});
+
+describe("notAPoster", () => {
+  const en = (file: string) => `https://upload.wikimedia.org/wikipedia/en/a/a1/${file}`;
+  const commons = (file: string) => `https://upload.wikimedia.org/wikipedia/commons/a/a1/${file}`;
+  it("refuses a logo, the cover of the book, and a photograph of the director", () => {
+    expect(notAPoster(en("4_Kids_Walk_Into_a_Bank_graphic_novel_cover.jpg"), "4 Kids Walk Into a Bank")).toBe(true);
+    expect(notAPoster(en("Condorito_Alcalde_Logo.webp"), "Condorito: Alcalde")).toBe(true);
+    expect(notAPoster(commons("Nathalie_Teirlinck_%282026%29_A.jpg"), "Jonah Was Here")).toBe(true);
+  });
+  it("keeps posters, whatever words their titles use", () => {
+    expect(notAPoster(en("Sister_Brother_Manhole_Cover_film_poster.jpg"), "Sister Brother Manhole Cover")).toBe(false);
+    expect(notAPoster(en("Pocket_Novel.jpg"), "Pocket Novel")).toBe(false);
+    expect(notAPoster(commons("Falling_House2026.jpg"), "Falling House")).toBe(false);
+    expect(notAPoster(commons("Anfa_8_%282026%29_official_film_poster.jpg"), "Anfa 8")).toBe(false);
+  });
+});
+
+describe("posterRatio", () => {
+  it("takes the 4:5 and 9:16 posters Wikipedia holds, not squares or stills", () => {
+    expect(posterRatio(283, 352)).toBe(true);
+    expect(posterRatio(258, 322)).toBe(true);
+    expect(posterRatio(237, 421)).toBe(true);
+    expect(posterRatio(316, 316)).toBe(false);
+    expect(posterRatio(421, 237)).toBe(false);
   });
 });
 

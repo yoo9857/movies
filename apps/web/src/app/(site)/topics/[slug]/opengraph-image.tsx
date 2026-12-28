@@ -1,7 +1,7 @@
 import { prisma } from "@cinepixo/db";
 import { ImageResponse } from "next/og";
-import { OG_CONTENT_TYPE, OG_SIZE, TopicCard, ogFontOptions } from "@/lib/og-card";
-import { posterUrl } from "@/lib/seo";
+import { OG_CONTENT_TYPE, OG_SIZE, TopicCard, ogFontOptions, ourImageAsPng } from "@/lib/og-card";
+import { hosted, posterUrl } from "@/lib/seo";
 
 /**
  * The share card for one axis of the taxonomy.
@@ -30,7 +30,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           movies: {
             // The curator's order: the first three are the ones that make the case.
             orderBy: { sort: "asc" },
-            select: { movie: { select: { posterPath: true } } },
+            select: { movie: { select: { image: true, posterPath: true } } },
           },
         },
       })
@@ -52,12 +52,14 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     );
   }
 
-  // w185 is the size the card draws at (92×138); anything larger is bytes the
-  // renderer downsamples and throws away.
-  const posters = topic.movies
-    .map((m) => posterUrl(m.movie.posterPath, "w185"))
-    .filter((url): url is string => Boolean(url))
-    .slice(0, 3);
+  // Twice the size the card draws at (92×138); anything larger is bytes the
+  // renderer downsamples and throws away. Ours are WebP, which it cannot read.
+  const pictured = topic.movies.filter((m) => m.movie.image || m.movie.posterPath).slice(0, 3);
+  const posters = (
+    await Promise.all(
+      pictured.map(({ movie }) => (movie.image ? ourImageAsPng(hosted(movie.image), 184, 276) : posterUrl(movie.posterPath, "w185"))),
+    )
+  ).filter((url): url is string => Boolean(url));
 
   return new ImageResponse(
     TopicCard({

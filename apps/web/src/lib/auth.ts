@@ -4,6 +4,7 @@
 import { prisma, type User } from "@cinepixo/db";
 import { cache } from "react";
 import { ApiError } from "./api";
+import { readAppSession } from "./app-session";
 import { readSession } from "./session";
 
 export type SafeUser = Pick<
@@ -26,8 +27,13 @@ const safeSelect = {
 // `cache` is per request: the header and the page ask once between them.
 export const getCurrentUser = cache(async (): Promise<SafeUser | null> => {
   const session = await readSession();
-  if (!session) return null;
-  return prisma.user.findUnique({ where: { id: session.sub }, select: safeSelect });
+  if (session) return prisma.user.findUnique({ where: { id: session.sub }, select: safeSelect });
+  const app = await readAppSession();
+  if (!app) return null;
+  const user = await prisma.user.findUnique({ where: { id: app.sub }, select: safeSelect });
+  // The desk works on the web. A token that lives on a phone for months opens no
+  // admin route, whoever it belongs to.
+  return user && { ...user, role: "MEMBER" };
 });
 
 export async function requireUser(): Promise<SafeUser> {

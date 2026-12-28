@@ -20,6 +20,7 @@
 //    property: it asserts "this is blank" instead of "we don't know"
 
 import type { Metadata } from "next";
+import { isReleased, releaseIso } from "./release";
 import { bylinePortrait, HOUSE_VOICE_NOTE, isHouseVoice } from "./house-voices";
 import {
   CONTACT_EMAIL,
@@ -726,7 +727,7 @@ export function movieNode(movie: MovieInput, opts: MovieNodeOptions = {}): JsonL
       backdropUrl(movie.backdropPath),
     ].filter(Boolean),
     thumbnailUrl: poster,
-    datePublished: isoDay(movie.releaseDate),
+    datePublished: releaseIso(movie.releaseDate),
     duration: isoDuration(movie.runtime),
     genre: movie.genres?.length ? [...movie.genres] : undefined,
     keywords: movie.keywords?.length ? movie.keywords.join(", ") : undefined,
@@ -772,13 +773,16 @@ export function hosted(url: Nullable<string>): string | undefined {
   return /^https?:\/\//.test(url) ? url : absUrl(url);
 }
 
+/** The film's day stands in for its trailer's, but no video was uploaded next summer. */
+const releasedStamp = (date: Nullable<Date | string>) => (isReleased(date) ? isoStamp(date) : undefined);
+
 function pickTrailer(movie: MovieInput, videos: MovieNodeOptions["videos"]): JsonLdNode | undefined {
   // The page prefers our own file over the YouTube embed, and the graph has to
   // describe the video a visitor is actually offered — a VideoObject pointing
   // at an embed the page no longer renders is precisely the drift this file
   // exists to prevent.
   if (movie.trailerFile) {
-    const uploadDate = isoStamp(movie.releaseDate);
+    const uploadDate = releasedStamp(movie.releaseDate);
     // An unknown date cannot be represented as a valid DateTime. Keep the
     // playable trailer on the page, but omit its VideoObject until provenance
     // supplies a date rather than emitting a rich-result error.
@@ -804,7 +808,7 @@ function pickTrailer(movie: MovieInput, videos: MovieNodeOptions["videos"]): Jso
     videos?.[0]?.youtubeKey;
   if (!key) return undefined;
   const meta = videos?.find((v) => v.youtubeKey === key);
-  const uploadDate = isoStamp(meta?.publishedAt) ?? isoStamp(movie.releaseDate);
+  const uploadDate = isoStamp(meta?.publishedAt) ?? releasedStamp(movie.releaseDate);
   if (!uploadDate) return undefined;
   return compact({
     "@type": "VideoObject",
@@ -927,7 +931,7 @@ export function reviewNode(review: ReviewInput, opts: ReviewNodeOptions): JsonLd
         : review.spoilers === "MILD"
           ? "Contains mild spoilers."
           : undefined,
-    thumbnailUrl: posterUrl(opts.movie.posterPath, "w342"),
+    thumbnailUrl: hosted(opts.movie.image) ?? posterUrl(opts.movie.posterPath, "w342"),
     image: [
       hosted(opts.movie.image),
       backdropUrl(opts.movie.backdropPath, "w780"),

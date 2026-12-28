@@ -22,6 +22,7 @@
 //   · prolific people count for less (weight 1/ln(2 + credits)), so a composer
 //     with 300 scores does not make 300 films "related".
 import { prisma } from "@cinepixo/db";
+import { OUT } from "@/lib/release-sql";
 
 export const DNA_JOBS = [
   "Director",
@@ -138,6 +139,7 @@ export async function filmDna(movieId: string, collectionName: string | null): P
       JOIN "Movie" m ON m.id = pr."movieId"
       JOIN "Person" dp ON dp.id = pr.dir
       JOIN "Person" pp ON pp.id = pr."personId"
+      WHERE ${OUT}
       GROUP BY dp.slug, dp.name, pp.slug, pp.name, pr.role
       HAVING count(DISTINCT pr."movieId") >= 3
       ORDER BY n DESC, pp.name ASC
@@ -167,7 +169,7 @@ export async function filmDna(movieId: string, collectionName: string | null): P
       JOIN "Movie" m ON m.id = h."movieId"
       JOIN "Person" p ON p.id = h."personId"
       WHERE (${collectionName}::text IS NULL OR m."collectionName" IS DISTINCT FROM ${collectionName}::text)
-        AND m."releaseDate" <= now()
+        AND ${OUT}
       GROUP BY h."movieId"
       -- Two different people, and at least one of them not credited only as a
       -- writer: Wikidata credits a character's creators as screenwriters on

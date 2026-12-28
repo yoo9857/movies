@@ -17,16 +17,19 @@
 // interrupted run resumes by simply running again: rows are keyed on the QID and
 // existing ones are left untouched.
 import "./env";
-import { movieSlug } from "../../shared/src/index";
+import { movieSlug, SITE_AGENT } from "../../shared/src/index";
 import { prisma } from "../src/index";
+import { linkCreditsToPeople } from "../src/people-link";
 import { genresOf, isPornographic } from "./film-genres";
 import { filmTitle, latinTitle, readable } from "./film-title";
+import { type Name, listedFilms, sameFilm } from "./listed-films";
+import { type Binding, askQleverJson } from "./qlever";
 import romanised from "./romanised-titles.json";
+import { type Filing, articleDates, filedUnder, isFiled, isoDate, isPlaceholder, julianAsTyped, releaseDay } from "./upcoming";
 
 const ENDPOINT = "https://query.wikidata.org/sparql";
-// Wikidata asks for a descriptive agent with a way to make contact. Anonymous
-// bulk querying is what gets a project blocked.
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
+// Wikidata asks for a descriptive agent with a way to make contact. The site is
+// that way; nobody's own address belongs in a request header.
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -42,12 +45,13 @@ function arg(name: string, fallback: number): number {
  * it. The rules that keep a century of back catalogue clean therefore drop
  * exactly the films people are searching for this week. Here one edition is
  * enough, neither an IMDb id nor a director is required, and a project counts
- * once it has a real release day (see `isScheduled`). What arrives half empty is
- * completed by later runs (see `completeKnown`).
+ * once it has a real release day or a Wikipedia files it under the year (see
+ * `schedule`). What arrives half empty is completed by later runs
+ * (`completeKnown`), and a date that moves is followed (`refreshDates`).
  */
 const NEW_RELEASES = process.argv.includes("--new-releases");
 const THIS_YEAR = new Date().getUTCFullYear();
-const MIN_SITELINKS = arg("min-sitelinks", NEW_RELEASES ? 1 : 3);
+const MIN_SITELINKS = arg("min-sitelinks", 3);
 const FROM = arg("from", NEW_RELEASES ? THIS_YEAR : 1900);
 const TO = arg("to", NEW_RELEASES ? THIS_YEAR + 1 : THIS_YEAR);
 if (NEW_RELEASES && FROM < THIS_YEAR - 1) throw new Error("--new-releases is for last year onwards");
@@ -110,8 +114,10 @@ function yearRange(v: string, year: number): string {
   return `FILTER(${v} >= "${year}-01-01T00:00:00Z"^^xsd:dateTime && ${v} < "${year + 1}-01-01T00:00:00Z"^^xsd:dateTime)`;
 }
 
-/** Wikidata's "film project": announced, and possibly never made. */
-const FILM_PROJECT = "Q18011172";
+/** Wikidata's "film project" and "animated film project": announced, and possibly never made. */
+const FILM_PROJECTS = ["Q18011172", "Q138796945"];
+/** What a new film may be typed as. "Musical film" is where a new one can sit for months. */
+const NEW_TYPES = [...FILM_TYPES.split(" "), ...FILM_PROJECTS.map((q) => `wd:${q}`), "wd:Q842256"];
 
 /**
  * Names are read in English, then in "mul".
@@ -122,11 +128,6 @@ const FILM_PROJECT = "Q18011172";
  * Odyssey, Hamnet, Shrek 5 and Clayface were all in that state on 2026-12-25.
  */
 function query(year: number): string {
-  const types = NEW_RELEASES ? `${FILM_TYPES} wd:${FILM_PROJECT}` : FILM_TYPES;
-  const imdb = "?film wdt:P345 ?imdbId .";
-  const director = `?film wdt:P57 ?director .
-    OPTIONAL { ?director rdfs:label ?directorEn . FILTER(LANG(?directorEn) = "en") }
-    OPTIONAL { ?director rdfs:label ?directorMul . FILTER(LANG(?directorMul) = "mul") }`;
   return `
 SELECT ?film ?sitelinks
        (SAMPLE(?titleEn) AS ?title)
@@ -139,9 +140,8 @@ SELECT ?film ?sitelinks
        (GROUP_CONCAT(DISTINCT ?countryName;  separator="; ") AS ?countries)
        (GROUP_CONCAT(DISTINCT ?genreName;    separator="; ") AS ?genres)
        (SAMPLE(?originalTitle) AS ?original)
-       ${NEW_RELEASES ? `(GROUP_CONCAT(DISTINCT CONCAT(LANG(?label), "=", ?label); separator="@@") AS ?labels)` : ""}
 WHERE {
-  VALUES ?filmType { ${types} }
+  VALUES ?filmType { ${FILM_TYPES} }
   ?film wdt:P31 ?filmType ;
         wikibase:sitelinks ?sitelinks .
   FILTER(?sitelinks >= ${MIN_SITELINKS})
@@ -151,11 +151,12 @@ WHERE {
   # because that was the earliest date the 1994 chunk was allowed to see.
   ?film wdt:P577 ?date .
   FILTER EXISTS { ?film wdt:P577 ?chunkDate . ${yearRange("?chunkDate", year)} }
-  ${NEW_RELEASES ? `OPTIONAL { ${imdb} }` : imdb}
-  ${NEW_RELEASES ? `OPTIONAL { ${director} }` : director}
+  ?film wdt:P345 ?imdbId .
+  ?film wdt:P57 ?director .
+  OPTIONAL { ?director rdfs:label ?directorEn . FILTER(LANG(?directorEn) = "en") }
+  OPTIONAL { ?director rdfs:label ?directorMul . FILTER(LANG(?directorMul) = "mul") }
   OPTIONAL { ?film rdfs:label ?titleEn . FILTER(LANG(?titleEn) = "en") }
   OPTIONAL { ?film rdfs:label ?titleMul . FILTER(LANG(?titleMul) = "mul") }
-  ${NEW_RELEASES ? "OPTIONAL { ?film rdfs:label ?label }" : ""}
   OPTIONAL { ?film wdt:P2047 ?runtimeValue }
   OPTIONAL { ?film wdt:P1476 ?originalTitle }
   OPTIONAL { ?film wdt:P495 ?country . ?country rdfs:label ?countryName . FILTER(LANG(?countryName) = "en") }
@@ -165,17 +166,88 @@ GROUP BY ?film ?sitelinks
 `;
 }
 
-/** Romanised by hand where Wikidata has no Latin title in any language: [title, original]. */
-const ROMANISED = romanised as unknown as Record<string, [string, string]>;
+/** The films dated to a year, or the ones named: how a new release is selected. */
+const datedTo = (year: number) =>
+  `{ SELECT DISTINCT ?film WHERE {
+    ?film wdt:P577 ?day . ${yearRange("?day", year)}
+    ?film wdt:P31 ?type . VALUES ?type { ${NEW_TYPES.join(" ")} }
+  } }`;
+const named = (qids: string[]) => `VALUES ?film { ${qids.map((q) => `wd:${q}`).join(" ")} }`;
 
 /**
- * A project is taken once it has a release *day*. Wikidata stores "sometime in
- * 2027" as 1 January, and that is what an unmade film carries for years.
+ * Everything the importer reads about some films, a fact to a row.
+ *
+ * The first version asked for one row per film, which made the engine multiply
+ * eighty labels by the genres, the countries and the dates before it could group
+ * them again. Here nothing is multiplied: the same films cost a fraction of the
+ * query time QLever allows us in an hour. The answer has the shape `rowsFrom`
+ * already reads.
  */
-function isScheduled(types: string, date: Date): boolean {
-  const onlyProject = types.split("; ").every((t) => t.endsWith(`/${FILM_PROJECT}`));
-  return !onlyProject || !(date.getUTCMonth() === 0 && date.getUTCDate() === 1);
+async function filmFacts(films: string): Promise<{ results: { bindings: Binding[] } }> {
+  const fact = (key: string, pattern: string) => `{ ${films} ${pattern} BIND("${key}" AS ?k) }`;
+  // One language to a filter: QLever keeps an index per language and uses it for
+  // `=`, while `IN` reads every label on Wikidata.
+  const labelOf = (property: string, lang: string) =>
+    `?film wdt:${property} ?item . ?item rdfs:label ?v . FILTER(LANG(?v) = "${lang}")`;
+  const { results } = await askQleverJson(`
+SELECT ?film ?k ?v (LANG(?v) AS ?lang) ?item WHERE {
+  ${[
+    fact("sitelinks", "?film wikibase:sitelinks ?v ."),
+    fact("types", "?film wdt:P31 ?v ."),
+    fact("dates", "?film wdt:P577 ?v ."),
+    fact("imdb", "?film wdt:P345 ?v ."),
+    fact("runtime", "?film wdt:P2047 ?v ."),
+    fact("original", "?film wdt:P1476 ?v ."),
+    fact("labels", "?film rdfs:label ?v ."),
+    fact("directors", labelOf("P57", "en")),
+    fact("directors", labelOf("P57", "mul")),
+    fact("countries", labelOf("P495", "en")),
+    fact("genres", labelOf("P136", "en")),
+  ].join("\n  UNION ")}
+}`);
+  const byFilm = new Map<string, Map<string, string[]>>();
+  // A director with a name in both languages is one director.
+  const directors = new Set<string>();
+  const rows = results.bindings.sort((a, b) => (a.lang?.value ?? "").localeCompare(b.lang?.value ?? ""));
+  for (const b of rows) {
+    const [film, key, value] = [b.film!.value, b.k!.value, b.v?.value];
+    if (!value) continue;
+    const person = `${film} ${b.item?.value}`;
+    if (key === "directors" && directors.has(person)) continue;
+    if (key === "directors") directors.add(person);
+    const facts = byFilm.get(film) ?? new Map<string, string[]>();
+    byFilm.set(film, facts);
+    const list = facts.get(key) ?? [];
+    facts.set(key, list);
+    const said = key === "labels" ? `${b.lang?.value}=${value}` : value;
+    if (!list.includes(said)) list.push(said);
+  }
+  const bindings = [...byFilm].map(([film, facts]) => {
+    const one = (key: string) => ({ value: facts.get(key)?.[0] ?? "" });
+    const all = (key: string, by: string) => ({ value: (facts.get(key) ?? []).join(by) });
+    const label = (lang: string) => facts.get("labels")?.find((l) => l.startsWith(`${lang}=`))?.slice(lang.length + 1);
+    const optional = (value: string | undefined) => (value ? { value } : undefined);
+    return {
+      film: { value: film },
+      sitelinks: one("sitelinks"),
+      title: optional(label("en")),
+      titleAny: optional(label("mul")),
+      imdb: optional(facts.get("imdb")?.[0]),
+      runtime: optional(facts.get("runtime")?.[0]),
+      original: optional(facts.get("original")?.[0]),
+      types: all("types", "; "),
+      dates: all("dates", " "),
+      labels: all("labels", "@@"),
+      directors: all("directors", "; "),
+      countries: all("countries", "; "),
+      genres: all("genres", "; "),
+    } satisfies Binding;
+  });
+  return { results: { bindings } };
 }
+
+/** Romanised by hand where Wikidata has no Latin title in any language: [title, original]. */
+const ROMANISED = romanised as unknown as Record<string, [string, string]>;
 
 interface Row {
   qid: string;
@@ -183,6 +255,9 @@ interface Row {
   originalTitle: string | null;
   imdbId: string | null;
   releaseDate: Date;
+  /** Every release day Wikidata has, the calendar slip undone; new releases only. */
+  days: string[];
+  types: string[];
   runtime: number | null;
   directors: string[];
   countries: string[];
@@ -190,18 +265,15 @@ interface Row {
   sitelinks: number;
 }
 
-type Binding = Record<string, { value: string } | undefined>;
-
 async function fetchYear(year: number, attempt = 1): Promise<Row[]> {
-  // WDQS has not answered a recent year inside its minute since November.
-  if (NEW_RELEASES) return rowsFrom(await askQlever(query(year), year));
+  if (NEW_RELEASES) return fetchNewReleases(year);
 
   const res = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query: query(year) }),
     signal: AbortSignal.timeout(180_000),
@@ -219,7 +291,7 @@ async function fetchYear(year: number, attempt = 1): Promise<Row[]> {
     }
     if (res.status >= 500) {
       console.warn(`   ${year}: WDQS gave up (HTTP ${res.status}) — asking QLever`);
-      return rowsFrom(await askQlever(query(year), year));
+      return rowsFrom(await askQleverJson(query(year)));
     }
     throw new Error(`Wikidata HTTP ${res.status} for ${year}`);
   }
@@ -227,40 +299,88 @@ async function fetchYear(year: number, attempt = 1): Promise<Row[]> {
   return rowsFrom((await res.json()) as { results: { bindings: Binding[] } });
 }
 
-/**
- * The same query against QLever's Wikidata mirror (same CC0 data, a different
- * engine). Added 2026-11-30, when WDQS answered trivial queries in half a
- * second but timed out every recent-year chunk of this one, four retries a
- * year: the query is a join over every film on Wikidata, and WDQS's 60-second
- * ceiling is the whole problem. QLever answered 2025 (1,215 films) in 3.5s.
- * It wants its prefixes declared, and is sent a generic agent: the contact
- * address in USER_AGENT is for Wikimedia, which asks for it, and nobody else.
- */
-const QLEVER = "https://qlever.dev/api/wikidata";
-const QLEVER_PREFIXES = `PREFIX wd: <http://www.wikidata.org/entity/>
-PREFIX wdt: <http://www.wikidata.org/prop/direct/>
-PREFIX wikibase: <http://wikiba.se/ontology#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
-`;
+/** qid → the release days that reached us 13 days late (see `julianAsTyped`). */
+const slipped = new Map<string, Set<string>>();
+let filings = new Map<number, Map<string, Filing>>();
+/** qid → the dates in the English article, for films that are ahead or have no day here. */
+const written = new Map<string, string[]>();
 
-async function askQlever(sparql: string, year: number, attempt = 1): Promise<{ results: { bindings: Binding[] } }> {
-  const res = await fetch(QLEVER, {
-    method: "POST",
-    headers: {
-      Accept: "application/sparql-results+json",
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "CinePixo/0.1 (https://cinepixo.com) node-fetch",
-    },
-    body: new URLSearchParams({ query: `${QLEVER_PREFIXES}${sparql}` }),
-    signal: AbortSignal.timeout(180_000),
-  });
-  if (res.status === 429 && attempt <= 4) {
-    await new Promise((r) => setTimeout(r, attempt * 30_000));
-    return askQlever(sparql, year, attempt + 1);
+/** Read the articles of films whose day is not known yet, each once. */
+async function readArticles(articles: Iterable<[string, string | null | undefined]>) {
+  const unread = new Map([...articles].filter((a): a is [string, string] => !!a[1] && !written.has(a[0])));
+  for (const qid of unread.keys()) written.set(qid, []);
+  for (const [qid, days] of await articleDates(unread)) written.set(qid, days);
+}
+/** The article a Wikipedia category led to, whichever year it was filed under. */
+const filedArticle = (qid: string) => [...filings.values()].map((f) => f.get(qid)?.article).find(Boolean);
+
+/** What has to be known before any year is read: Wikipedia's filing, and the bad calendar. */
+async function readSchedule() {
+  const years = Array.from({ length: TO - FROM + 1 }, (_, i) => FROM + i);
+  const [wiki, calendar] = await Promise.all([
+    filedUnder(years),
+    askQleverJson(
+      `SELECT ?film ?day WHERE {
+  ?value wikibase:timeCalendarModel wd:Q1985786 ; wikibase:timeValue ?day .
+  FILTER(?day >= "${THIS_YEAR - 1}-01-01T00:00:00Z"^^xsd:dateTime)
+  ?film p:P577/psv:P577 ?value .
+}`,
+    ),
+  ]);
+  filings = wiki.filings;
+  const ahead = [...filings].filter(([year]) => year > THIS_YEAR).flatMap(([, films]) => [...films].map(([qid, f]) => [qid, f.article] as const));
+  await readArticles(new Map<string, string | null>([...ahead, ...wiki.upcoming]));
+  for (const b of calendar.results.bindings) {
+    const qid = b.film!.value.split("/").pop()!;
+    slipped.set(qid, (slipped.get(qid) ?? new Set()).add(b.day!.value.slice(0, 10)));
   }
-  if (!res.ok) throw new Error(`QLever HTTP ${res.status} for ${year}`);
-  return (await res.json()) as { results: { bindings: Binding[] } };
+}
+
+/** "2027-02-04T00:00:00Z 2027-03-05T…" → days, with the calendar slip undone. */
+const daysFrom = (qid: string, raw: string | undefined) =>
+  [...(raw ?? "").matchAll(/(?:^| )(\d{4}-\d{2}-\d{2})/g)]
+    .map(([, day]) => (slipped.get(qid)?.has(day) ? julianAsTyped(day) : day))
+    .sort();
+
+/**
+ * The date a new film is stored under, or null when it should not come in.
+ *
+ * A project with nothing but a year has carried that year for as long as nobody
+ * looked at it, so the year counts only when a Wikipedia files the film there.
+ * A film with no article at all counts while it is ahead of us, when it has a
+ * day and somebody's name on it: the article is usually written after.
+ */
+function schedule(r: Row, year: number): Date | null {
+  const filing = filings.get(year)?.get(r.qid);
+  const filed = !!filing && isFiled(filing);
+  // English files it here, so an older date is what the project once promised.
+  const days = filing?.editions.includes("en") ? r.days.filter((d) => d.startsWith(`${year}`)) : r.days;
+  const article = written.get(r.qid) ?? [];
+  const day = releaseDay(article, days);
+
+  if (r.sitelinks === 0 && !(day && day >= isoDate(new Date()) && (r.imdbId || r.directors.length > 0))) return null;
+  const project = r.types.length > 0 && r.types.every((t) => FILM_PROJECTS.some((q) => t.endsWith(`/${q}`)));
+  if (!day && project && !filed) return null;
+
+  const known = day ?? (article[0] ? `${article[0].slice(0, 4)}-01-01` : (days[0] ?? (filed ? `${year}-01-01` : null)));
+  return known && Number(known.slice(0, 4)) <= TO ? new Date(`${known}T00:00:00Z`) : null;
+}
+
+/** Wikidata's films dated to the year, and the ones only a Wikipedia dates to it. */
+async function fetchNewReleases(year: number): Promise<Row[]> {
+  // QLever at once: WDQS has not answered a recent year inside its minute since November.
+  const dated = rowsFrom(await filmFacts(datedTo(year)));
+  const seen = new Set(dated.map((r) => r.qid));
+  const undated = [...(filings.get(year) ?? [])].filter(([qid, f]) => isFiled(f) && !seen.has(qid)).map(([qid]) => qid);
+  const rows = undated.length > 0 ? rowsFrom(await filmFacts(named(undated))) : [];
+  // Asked by id, so the type is checked here. No type at all is a page too new to have one.
+  const isFilm = (r: Row) => r.types.length === 0 || r.types.some((t) => NEW_TYPES.includes(`wd:${t.split("/").pop()}`));
+  const all = [...dated, ...rows.filter(isFilm)];
+  await readArticles(all.filter((r) => r.days.every(isPlaceholder)).map((r) => [r.qid, filedArticle(r.qid)]));
+  return all.flatMap((r) => {
+    const releaseDate = schedule(r, year);
+    return releaseDate ? [{ ...r, releaseDate }] : [];
+  });
 }
 
 /** Films with no name an English page can print, reported so they are not lost quietly. */
@@ -278,7 +398,7 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
     // country, which is why this is MIN() in the query and not a plain column:
     // grouping on the raw date returned Pulp Fiction three times.
     const iso = b.first?.value;
-    if (!qid || !/^Q[1-9][0-9]*$/.test(qid) || !iso) continue;
+    if (!qid || !/^Q[1-9][0-9]*$/.test(qid) || (!iso && !NEW_RELEASES)) continue;
     if (isPornographic((b.genres?.value ?? "").split(";"))) continue;
     const title = b.title?.value ?? readable(b.titleAny?.value) ?? latinTitle(b.original?.value, b.labels?.value) ?? ROMANISED[qid]?.[0];
     if (!title) {
@@ -286,8 +406,9 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
       continue;
     }
 
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime()) || !isScheduled(b.types?.value ?? "", date)) continue;
+    // A new release gets its date in `schedule`, from more than this one column.
+    const date = new Date(iso ?? 0);
+    if (Number.isNaN(date.getTime()) && !NEW_RELEASES) continue;
 
     const list = (raw: string | undefined) =>
       (raw ?? "")
@@ -311,6 +432,8 @@ function rowsFrom(json: { results: { bindings: Binding[] } }): Row[] {
       originalTitle: (b.original?.value ?? ROMANISED[qid]?.[1])?.slice(0, 300) ?? null,
       imdbId: b.imdb?.value ?? null,
       releaseDate: date,
+      days: daysFrom(qid, b.dates?.value),
+      types: (b.types?.value ?? "").split("; ").filter(Boolean),
       runtime: Number.isFinite(minutes) && minutes > 0 && minutes <= 1000 ? minutes : null,
       directors: list(b.directors?.value),
       countries: list(b.countries?.value),
@@ -369,7 +492,7 @@ async function backfillSitelinks() {
       headers: {
         Accept: "application/sparql-results+json",
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": USER_AGENT,
+        "User-Agent": SITE_AGENT,
       },
       body: new URLSearchParams({ query: sitelinksQuery(year) }),
       signal: AbortSignal.timeout(180_000),
@@ -409,16 +532,14 @@ async function backfillSitelinks() {
 
 /**
  * Fill what a film was missing when it first arrived: director, IMDb id,
- * runtime, genres, countries. Fill-only, with one exception: 1 January is how
- * Wikidata writes "sometime that year", so a real day in the same year replaces it.
+ * runtime, genres, countries. Fill-only; the date is `refreshDates`'s.
  */
 async function completeKnown(rows: Row[]): Promise<number> {
   const held = await prisma.movie.findMany({
     where: { wikidataId: { in: rows.map((r) => r.qid) } },
-    select: { id: true, wikidataId: true, imdbId: true, director: true, runtime: true, genres: true, countries: true, releaseDate: true },
+    select: { id: true, wikidataId: true, imdbId: true, director: true, runtime: true, genres: true, countries: true },
   });
   const byQid = new Map(rows.map((r) => [r.qid, r]));
-  const newYearsDay = (d: Date) => d.getUTCMonth() === 0 && d.getUTCDate() === 1;
   let changed = 0;
   for (const m of held) {
     const r = byQid.get(m.wikidataId!);
@@ -429,10 +550,6 @@ async function completeKnown(rows: Row[]): Promise<number> {
       ...(!m.runtime && r.runtime ? { runtime: r.runtime } : {}),
       ...(m.genres.length === 0 && r.genres.length > 0 ? { genres: r.genres } : {}),
       ...(m.countries.length === 0 && r.countries.length > 0 ? { countries: r.countries } : {}),
-      ...(m.releaseDate && newYearsDay(m.releaseDate) && !newYearsDay(r.releaseDate) &&
-      m.releaseDate.getUTCFullYear() === r.releaseDate.getUTCFullYear()
-        ? { releaseDate: r.releaseDate }
-        : {}),
     };
     if (Object.keys(data).length === 0) continue;
     await prisma.movie.update({ where: { id: m.id }, data });
@@ -441,19 +558,177 @@ async function completeKnown(rows: Row[]): Promise<number> {
   return changed;
 }
 
+type Held = { id: string; title: string; originalTitle: string | null; director: string | null; releaseDate: Date | null };
+
+/**
+ * Give a film that came off a release list the Wikidata item it has since got.
+ *
+ * Its credits go with the change: the list named a director and the cast with
+ * articles, and the credits pass, which reads all of them from the item, only
+ * takes films that have none.
+ */
+async function claim(rows: Row[], unclaimed: Held[], knownQids: Set<string>) {
+  for (const r of rows) {
+    const at = unclaimed.findIndex(
+      (m) =>
+        sameFilm(
+          { ...m, day: m.releaseDate && isoDate(m.releaseDate) },
+          { title: r.title, originalTitle: r.originalTitle, director: r.directors.join(", ") || null, day: isoDate(r.releaseDate) },
+        ) &&
+        Math.abs((m.releaseDate?.getUTCFullYear() ?? 0) - r.releaseDate.getUTCFullYear()) <= 1,
+    );
+    if (at < 0) continue;
+    const [m] = unclaimed.splice(at, 1);
+    knownQids.add(r.qid);
+    console.log(`   ${m.title} is ${r.qid}`);
+    if (DRY) continue;
+    await prisma.$transaction([
+      prisma.movieCast.deleteMany({ where: { movieId: m.id } }),
+      prisma.movieCrew.deleteMany({ where: { movieId: m.id } }),
+      prisma.movie.update({ where: { id: m.id }, data: { wikidataId: r.qid, wikidataSitelinks: r.sitelinks, ...(r.imdbId ? { imdbId: r.imdbId } : {}) } }),
+    ]);
+  }
+}
+
+/** Next year's films that only a release list knows (see listed-films.ts). */
+async function importListed(
+  year: number,
+  knownQids: Set<string>,
+  arrived: { title: string; originalTitle: string | null; director: string | null }[],
+  mint: (title: string, releaseDate: Date) => string,
+) {
+  const { films, items } = await listedFilms(year);
+  const recent = await prisma.movie.findMany({
+    where: { releaseDate: { gte: new Date(Date.UTC(year - 2, 6, 1)) } },
+    select: { id: true, wikidataId: true, title: true, originalTitle: true, director: true, releaseDate: true },
+  });
+  const itemOf = (article: string | null) => (article ? items.get(article) : undefined);
+  const byItem = new Map(recent.map((m) => [m.wikidataId, m]));
+  const fresh: typeof films = [];
+  let dated = 0;
+  for (const f of films) {
+    const listed = { title: f.title, originalTitle: f.originalTitle, director: f.directors.map((d) => d.name).join(", ") || null, day: f.day };
+    const qid = itemOf(f.article);
+    const held = byItem.get(qid ?? "") ?? recent.find((m) => sameFilm({ ...m, day: isoDate(m.releaseDate!) }, listed));
+    if (held) {
+      // The list is all there is to say when a film without an item opens. For the
+      // others it only turns "2027" into a day: a list dates the opening at home,
+      // and a film first shown at a festival in 2026 is a film of 2026.
+      const now = isoDate(held.releaseDate!);
+      const sameYear = f.day?.slice(0, 4) === now.slice(0, 4);
+      if (f.day && f.day !== now && (!held.wikidataId || (isPlaceholder(now) && sameYear))) {
+        dated += 1;
+        console.log(`   ${held.title}: ${now} → ${f.day} (list)`);
+        held.releaseDate = new Date(`${f.day}T00:00:00Z`);
+        if (!DRY) await prisma.movie.update({ where: { id: held.id }, data: { releaseDate: held.releaseDate } });
+      }
+    } else if (!(qid && knownQids.has(qid)) && !arrived.some((a) => sameFilm(a, listed))) {
+      fresh.push(f);
+    }
+  }
+
+  // "Phil Lord and Christopher Miller" has an article, and is not a person.
+  const linked = [...new Set(fresh.flatMap((f) => [...f.directors, ...f.cast]).map((n) => itemOf(n.article)).filter((q) => q !== undefined))];
+  const people = new Set<string>();
+  if (linked.length > 0) {
+    const { results } = await askQleverJson(`SELECT ?film WHERE { ${named(linked)} ?film wdt:P31 wd:Q5 }`);
+    for (const b of results.bindings) people.add(b.film!.value.split("/").pop()!);
+  }
+  /** Only people we can point to by id. A bare name could be anybody with that name. */
+  const credits = (names: Name[]) =>
+    names.flatMap((n) => {
+      const qid = itemOf(n.article);
+      return qid && people.has(qid) ? [{ name: n.name, wikidataPersonId: qid }] : [];
+    });
+
+  for (const f of fresh) {
+    if (DRY) {
+      console.log(`   + ${f.day ?? year}  ${f.title} · ${f.directors.map((d) => d.name).join(", ") || "—"} · ${f.countries.join(", ")} · ${credits(f.cast).length} cast`);
+      continue;
+    }
+    const releaseDate = new Date(`${f.day ?? `${year}-01-01`}T00:00:00Z`);
+    await prisma.$transaction(async (tx) => {
+      const { id: movieId } = await tx.movie.create({
+        data: {
+          slug: mint(f.title, releaseDate),
+          title: f.title,
+          originalTitle: f.originalTitle,
+          releaseDate,
+          director: f.directors.map((d) => d.name).join(", ") || null,
+          genres: f.genres,
+          countries: f.countries,
+          keywords: [],
+          originalLanguage: f.language,
+        },
+      });
+      await tx.movieCrew.createMany({ data: credits(f.directors).map((c) => ({ movieId, ...c, job: "Director", department: "Directing" })) });
+      await tx.movieCast.createMany({ data: credits(f.cast).map((c, order) => ({ movieId, ...c, order })) });
+      await linkCreditsToPeople(tx, movieId);
+    });
+  }
+  console.log(`Release lists for ${year}: ${films.length} films · ${fresh.length} known nowhere else${DRY ? "" : ", inserted"} · ${dated} dates filled`);
+}
+
+/**
+ * Follow the release dates that move. An upcoming film is postponed more often
+ * than not, and a date stored in the spring was simply wrong by the winter:
+ * Paranormal Activity said May for a film that opens in October.
+ *
+ * A film that is out keeps its day. The exceptions are a day that was 13 days
+ * late from the start, and an article that puts every release still ahead of us:
+ * that film never opened when we thought it did.
+ */
+async function refreshDates(): Promise<number> {
+  const today = isoDate(new Date());
+  const held = await prisma.movie.findMany({
+    where: { wikidataId: { not: null }, releaseDate: { gte: new Date(Date.UTC(THIS_YEAR - 1, 6, 1)) } },
+    select: { id: true, title: true, wikidataId: true, releaseDate: true },
+  });
+  const { results } = await askQleverJson(
+    `SELECT ?film (GROUP_CONCAT(DISTINCT STR(?date); separator=" ") AS ?dates) WHERE {
+  ${named(held.map((m) => m.wikidataId!))}
+  ?film wdt:P577 ?date
+} GROUP BY ?film`,
+  );
+  await readArticles(held.filter((m) => isPlaceholder(isoDate(m.releaseDate!))).map((m) => [m.wikidataId!, filedArticle(m.wikidataId!)]));
+  const onWikidata = new Map(results.bindings.map((b) => [b.film!.value.split("/").pop()!, b.dates?.value]));
+
+  let moved = 0;
+  for (const m of held) {
+    const qid = m.wikidataId!;
+    const now = isoDate(m.releaseDate!);
+    const article = written.get(qid) ?? [];
+    const all = daysFrom(qid, onWikidata.get(qid));
+    // "2026" and "March 2027" side by side are a premiere and a later country.
+    const item = isPlaceholder(now) && all.includes(now) ? all.filter((d) => d.slice(0, 4) === now.slice(0, 4)) : all;
+    const day = releaseDay(article, item);
+    const year = article[0]?.slice(0, 4);
+    const next = day ?? (year && year !== now.slice(0, 4) ? `${year}-01-01` : null);
+    if (!next || next === now) continue;
+    const isOut = now < today && !isPlaceholder(now);
+    if (isOut && !slipped.get(qid)?.has(now) && !(article[0] && article[0] > today)) continue;
+    console.log(`   ${m.title}: ${now} → ${next}`);
+    moved += 1;
+    if (!DRY) await prisma.movie.update({ where: { id: m.id }, data: { releaseDate: new Date(`${next}T00:00:00Z`) } });
+  }
+  return moved;
+}
+
 async function main() {
   if (SITELINKS_ONLY) return backfillSitelinks();
 
   console.log(
-    `Wikidata → library: ${FROM}–${TO}, ${NEW_RELEASES ? "every release" : "films with an IMDb id, a director and"} ≥${MIN_SITELINKS} Wikipedia editions${DRY ? " (dry run)" : ""}`,
+    `Wikidata → library: ${FROM}–${TO}, ${NEW_RELEASES ? "every release, dated by Wikidata or filed by a Wikipedia" : `films with an IMDb id, a director and ≥${MIN_SITELINKS} Wikipedia editions`}${DRY ? " (dry run)" : ""}`,
   );
 
   // Two sets, read once: which QIDs are already ours, and which slugs are spoken
   // for. At a few hundred thousand rows this is a few megabytes and saves one
   // query per film.
   const existing = await prisma.movie.findMany({
-    select: { slug: true, wikidataId: true, imdbId: true, title: true, director: true, releaseDate: true },
+    select: { id: true, slug: true, wikidataId: true, tmdbId: true, imdbId: true, title: true, originalTitle: true, director: true, releaseDate: true },
   });
+  // Taken from a release list before Wikidata had an item for them.
+  const unclaimed = existing.filter((m) => !m.wikidataId && !m.tmdbId);
   // Withheld films count as known, or the next run would bring them back.
   const withheld = await prisma.withheldFilm.findMany({ select: { slug: true, wikidataId: true } });
   const knownQids = new Set(
@@ -474,10 +749,16 @@ async function main() {
   const mint = slugMinter(new Set([...existing, ...withheld].map((m) => m.slug)));
   console.log(`Already here: ${existing.length} films (${knownQids.size} with a QID)\n`);
 
+  if (NEW_RELEASES) {
+    await readSchedule();
+    for (const [year, filed] of filings) console.log(`Wikipedia files ${filed.size} items under ${year}`);
+  }
+
   let fetched = 0;
   let inserted = 0;
   let known = 0;
   let completed = 0;
+  const arrived: { title: string; originalTitle: string | null; director: string | null }[] = [];
   const failedYears: number[] = [];
   const rejected: string[] = [];
 
@@ -492,6 +773,7 @@ async function main() {
     }
     fetched += rows.length;
 
+    if (unclaimed.length > 0) await claim(rows.filter((r) => !knownQids.has(r.qid)), unclaimed, knownQids);
     const fresh = rows.filter((r) => {
       if (knownQids.has(r.qid) || (r.imdbId && knownImdb.has(r.imdbId))) return false;
       const key = identity(r.title, r.directors.join(", ") || null, r.releaseDate);
@@ -503,9 +785,11 @@ async function main() {
     known += rows.length - fresh.length;
     if (NEW_RELEASES && !DRY) completed += await completeKnown(rows.filter((r) => !fresh.includes(r)));
 
+    for (const r of fresh) knownQids.add(r.qid);
+    if (DRY && NEW_RELEASES) for (const r of fresh) console.log(`   + ${isoDate(r.releaseDate)}  ${r.title} · ${r.directors.join(", ") || "—"} · ${r.qid}`);
+    arrived.push(...fresh.map((r) => ({ title: r.title, originalTitle: r.originalTitle, director: r.directors.join(", ") || null })));
     if (!DRY && fresh.length > 0) {
       const data = fresh.map((r) => {
-        knownQids.add(r.qid);
         return {
           wikidataId: r.qid,
           imdbId: r.imdbId,
@@ -560,6 +844,11 @@ async function main() {
     await new Promise((r) => setTimeout(r, 400));
   }
 
+  if (NEW_RELEASES) {
+    await importListed(TO, knownQids, arrived, mint);
+    console.log(`Release dates moved: ${await refreshDates()}`);
+  }
+
   const total = await prisma.movie.count();
   console.log(
     `\nFetched ${fetched.toLocaleString("en-US")} · already known ${known.toLocaleString("en-US")} · inserted ${inserted.toLocaleString("en-US")}`,
@@ -567,7 +856,7 @@ async function main() {
   console.log(`Library now holds ${total.toLocaleString("en-US")} films.`);
   if (NEW_RELEASES) console.log(`Completed ${completed} films already here.`);
   if (untitled.length > 0) {
-    console.log(`No English or Latin title yet: ${untitled.length} (${untitled.slice(0, 8).join(", ")}…)`);
+    console.log(`No English or Latin title yet: ${untitled.length} (${untitled.join(" ")})`);
   }
   if (failedYears.length > 0) {
     console.warn(`Years that did not answer: ${failedYears.join(", ")} — rerun to pick them up.`);

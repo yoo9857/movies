@@ -31,10 +31,10 @@
 import "../../../packages/db/prisma/env";
 import { prisma } from "@cinepixo/db";
 import { buildKey, putPublicObject, usingObjectStorage } from "@/lib/media/storage";
+import { SITE_AGENT } from "@cinepixo/shared";
 
 const SPARQL = "https://query.wikidata.org/sparql";
 const COMMONS = "https://commons.wikimedia.org/w/api.php";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -76,7 +76,7 @@ async function ask(query: string, attempt = 1): Promise<Binding[]> {
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query }),
     signal: AbortSignal.timeout(180_000),
@@ -191,7 +191,7 @@ async function describe(fileName: string): Promise<Described | null> {
   url.searchParams.set("formatversion", "2");
 
   const res = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+    headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) return null;
@@ -231,7 +231,7 @@ async function playable(info: Described): Promise<Playable | null> {
     // The API does not carry transcode sizes; the CDN does.
     const head = await fetch(hit.src, {
       method: "HEAD",
-      headers: { "User-Agent": USER_AGENT },
+      headers: { "User-Agent": SITE_AGENT },
       signal: AbortSignal.timeout(30_000),
     });
     if (!head.ok) continue;
@@ -268,7 +268,7 @@ const mb = (bytes: number) => (bytes / 1_000_000).toFixed(0);
  */
 async function download(url: string, attempt = 1): Promise<Buffer> {
   const res = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT },
+    headers: { "User-Agent": SITE_AGENT },
     signal: AbortSignal.timeout(600_000),
   });
   if (res.ok) return Buffer.from(await res.arrayBuffer());

@@ -23,6 +23,7 @@ describe("filmTitle", () => {
     expect(filmTitle("The Pledge (film)")).toBe("The Pledge");
     expect(filmTitle("Our Town (1940 film)")).toBe("Our Town");
     expect(filmTitle("The Nomads (film, 1976)")).toBe("The Nomads");
+    expect(filmTitle("Đất Đỏ (phim)")).toBe("Đất Đỏ");
     expect(filmTitle("(500) Days of Summer")).toBe("(500) Days of Summer");
     expect(filmTitle("Rocky (Director's Cut)")).toBe("Rocky (Director's Cut)");
   });

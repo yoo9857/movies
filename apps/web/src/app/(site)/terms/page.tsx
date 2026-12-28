@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbNode, type Crumb, graph, pageMetadata, webPageNode } from "@/lib/seo";
-import { CONTACT_EMAIL, SITE_NAME } from "@/lib/site";
+import { CONTACT_EMAIL, REVISED, SITE_NAME } from "@/lib/site";
 
 /**
  * Terms of use. Short on purpose: the only rules worth writing are the ones we
@@ -23,7 +23,7 @@ export const metadata: Metadata = pageMetadata({
 
 const TRAIL: Crumb[] = [{ name: "Terms of Use" }];
 
-const UPDATED = "2026-12-28";
+const UPDATED = REVISED.terms;
 
 function Section({
   title,
@@ -98,6 +98,12 @@ export default function TermsPage() {
           argument. Content that is unlawful where we operate. Attempts to manipulate ratings
           or the helpful count, including additional accounts made for that purpose. Spam and
           undisclosed paid promotion. This covers the lines on film pages as well as reviews.
+        </p>
+        <p>
+          There is no tolerance here for objectionable content or abusive members. You can report
+          a review, a line or a member from the app, or by writing to us, and block anyone you
+          would rather not see. We act on reports within 24 hours: what breaks these rules comes
+          down, and whoever posted it can lose their account.
         </p>
         <p>
           Disliking a film intensely is not any of these. A hostile review of a work is

@@ -1,4 +1,5 @@
 import { prisma } from "@cinepixo/db";
+import { unstable_cache } from "next/cache";
 
 /**
  * "More like this", by kind of film. The people a film shares with others are
@@ -118,3 +119,6 @@ export async function similarFilms(film: Kind & { id: string; castIds: readonly 
   ]);
   return rankSimilar(film, [...known, ...contemporary, ...compatriots]);
 }
+
+/** The same, computed once a day for a film: up to three wide scans otherwise, per view. */
+export const similarFilmsCached = unstable_cache(similarFilms, ["similar-films-v1"], { revalidate: 86_400 });

@@ -12,11 +12,11 @@ import {
   graph,
   itemListNode,
   pageMetadata,
-  posterUrl,
   TOPIC_SET_ID,
   topicEntityId,
   webPageNode,
 } from "@/lib/seo";
+import Image from "next/image";
 
 /**
  * The taxonomy, laid out as what it is: two shelves.
@@ -45,7 +45,7 @@ interface TopicCardData {
   kind: "THEME" | "MOTIF";
   description: string | null;
   /** A poster strip's worth, not the whole shelf — the count is `filmCount`. */
-  films: { title: string; posterPath: string | null }[];
+  films: { title: string; image: string | null }[];
   filmCount: number;
 }
 
@@ -67,16 +67,13 @@ function TopicCard({ topic }: { topic: TopicCardData }) {
       <span className="mt-auto flex items-center gap-2 pt-4">
         <span className="flex -space-x-2">
           {topic.films.slice(0, 4).map((f, i) => {
-            const src = posterUrl(f.posterPath, "w185");
-            return src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+            return f.image ? (
+              <Image
                 key={`${f.title}-${i}`}
-                src={src}
+                src={f.image}
                 alt=""
                 width={28}
                 height={42}
-                loading="lazy"
                 className="h-[42px] w-[28px] rounded border border-line object-cover"
               />
             ) : null;
@@ -103,7 +100,7 @@ export default async function TopicsPage() {
       movies: {
         orderBy: { sort: "asc" },
         take: 8,
-        select: { movie: { select: { title: true, posterPath: true } } },
+        select: { movie: { select: { title: true, image: true } } },
       },
       _count: { select: { movies: true } },
     },

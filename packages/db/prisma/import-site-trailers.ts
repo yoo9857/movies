@@ -31,8 +31,7 @@ import { prisma } from "../src/index";
 const OEMBED = "https://www.youtube.com/oembed";
 // Distributor sites serve very different HTML to something that admits to being
 // a bot; this is honest about who we are while still being a browser string.
-const USER_AGENT =
-  "Mozilla/5.0 (compatible; CinePixo/0.1; +https://cinepixo.com; devoh@signpost.kr)";
+const USER_AGENT = "Mozilla/5.0 (compatible; CinePixo/0.1; +https://cinepixo.com)";
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));

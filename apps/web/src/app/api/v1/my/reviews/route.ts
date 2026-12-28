@@ -4,6 +4,7 @@ import { ApiError, handle, json, parseJson, requireSameOrigin } from "@/lib/api"
 import { requireUser } from "@/lib/auth";
 import { assertPublishingAuthor } from "@/lib/publication-author";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { assertOut } from "@/lib/film-out";
 
 // Member: list own reviews (any status).
 export const GET = handle(async () => {
@@ -36,6 +37,7 @@ export const POST = handle(async (request: Request) => {
 
   const movie = await prisma.movie.findUnique({ where: { id: input.movieId } });
   if (!movie) throw new ApiError(400, "Unknown movieId");
+  if (input.status === "PUBLISHED") assertOut(movie);
 
   const existing = await prisma.review.findUnique({ where: { slug: input.slug } });
   if (existing) throw new ApiError(409, "A review with this slug already exists");

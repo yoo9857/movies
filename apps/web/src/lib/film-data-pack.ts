@@ -8,6 +8,7 @@
 // angle, and it is also the fact sheet the automatic check holds the prose to —
 // so every number a review may state comes out of `allowedNumbers()` below.
 import { prisma } from "@cinepixo/db";
+import { OUT } from "@/lib/release-sql";
 
 export interface TitledYear {
   title: string;
@@ -100,7 +101,7 @@ export async function buildDataPack(slug: string): Promise<DataPack | null> {
     SELECT x."personId", min(x.name) AS name, min(x.character) AS character
     FROM "MovieCast" x
     LEFT JOIN "MovieCast" o ON o."personId" = x."personId"
-    LEFT JOIN "Movie" om ON om.id = o."movieId" AND om."wikidataSitelinks" >= 30
+    LEFT JOIN "Movie" m ON m.id = o."movieId" AND m."wikidataSitelinks" >= 30 AND ${OUT}
     WHERE x."movieId" = ${movie.id} AND x."personId" IS NOT NULL
     GROUP BY x."personId"
     ORDER BY
@@ -108,7 +109,7 @@ export async function buildDataPack(slug: string): Promise<DataPack | null> {
         char_length(split_part(coalesce(x.character, ''), ' ', 1)) >= 3
         AND strpos(${synopsis}, lower(split_part(x.character, ' ', 1))) > 0
       ) DESC,
-      count(DISTINCT om.id) DESC,
+      count(DISTINCT m.id) DESC,
       min(x."order") ASC
     LIMIT 5`;
 
@@ -123,7 +124,7 @@ export async function buildDataPack(slug: string): Promise<DataPack | null> {
         const films = await prisma.$queryRaw<{ id: string; title: string; releaseDate: Date | null }[]>`
           SELECT DISTINCT m.id, m.title, m."releaseDate"
           FROM "MovieCrew" c JOIN "Movie" m ON m.id = c."movieId"
-          WHERE c."personId" = ${d.personId} AND c.job = 'Director' AND m."releaseDate" IS NOT NULL
+          WHERE c."personId" = ${d.personId} AND c.job = 'Director' AND ${OUT}
           ORDER BY m."releaseDate" ASC`;
         const at = films.findIndex((f) => f.id === movie.id);
         const pick = (i: number): TitledYear | null =>
@@ -149,14 +150,14 @@ export async function buildDataPack(slug: string): Promise<DataPack | null> {
             FROM "MovieCast" x
             JOIN "MovieCrew" d ON d."movieId" = x."movieId" AND d.job = 'Director' AND d."personId" = ANY(${dirIds})
             JOIN "Movie" m ON m.id = x."movieId"
-            WHERE x."personId" = ${personId} AND x."movieId" <> ${movie.id}
+            WHERE x."personId" = ${personId} AND x."movieId" <> ${movie.id} AND ${OUT}
             ORDER BY m."releaseDate" ASC NULLS LAST`
         : await prisma.$queryRaw<{ title: string; releaseDate: Date | null }[]>`
             SELECT DISTINCT m.title, m."releaseDate"
             FROM "MovieCrew" x
             JOIN "MovieCrew" d ON d."movieId" = x."movieId" AND d.job = 'Director' AND d."personId" = ANY(${dirIds})
             JOIN "Movie" m ON m.id = x."movieId"
-            WHERE x."personId" = ${personId} AND x."movieId" <> ${movie.id} AND x.job <> 'Director'
+            WHERE x."personId" = ${personId} AND x."movieId" <> ${movie.id} AND x.job <> 'Director' AND ${OUT}
             ORDER BY m."releaseDate" ASC NULLS LAST`;
     return {
       n: rows.length,
@@ -174,7 +175,7 @@ export async function buildDataPack(slug: string): Promise<DataPack | null> {
             SELECT count(DISTINCT m.id)::int AS total,
                    count(DISTINCT m.id) FILTER (WHERE m."releaseDate" < ${release})::int AS before
             FROM "MovieCast" x JOIN "Movie" m ON m.id = x."movieId"
-            WHERE x."personId" = ${c.personId} AND m."releaseDate" IS NOT NULL`,
+            WHERE x."personId" = ${c.personId} AND ${OUT}`,
         ]);
         return {
           name: c.name,

@@ -1,0 +1,2 @@
+// Copy to Signing.xcconfig for the build that goes to the App Store.
+CINEPIXO_TEAM = ABCDE12345

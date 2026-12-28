@@ -95,6 +95,77 @@ model User {
   votes        ReviewVote[]
   posts        Post[]
   filmLogs     FilmLog[]
+  appSessions  AppSession[]
+  reports      ContentReport[]
+  blocks       UserBlock[]     @relation("blocker")
+  blockedBy    UserBlock[]     @relation("blocked")
+}
+
+/// A device signed in from the app. The web keeps a signed cookie for a week; an
+/// app that signed people out every week would be deleted, so its sessions last
+/// months, and are rows because anything that lasts months has to be revocable.
+model AppSession {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// SHA-256 of the token, in hex. The token itself is only on the device.
+  tokenHash  String   @unique
+  /// What the device calls its kind ("iPhone"), to tell sessions apart.
+  device     String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+enum ReportTarget {
+  REVIEW
+  FILM_LINE
+  MEMBER
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATE
+  SEXUAL
+  VIOLENCE
+  SPOILER
+  OTHER
+}
+
+/// "This should not be here", from a reader. `targetId` is not a foreign key: a
+/// report outlives what it is about, and `excerpt` says what that was.
+model ContentReport {
+  id         String       @id @default(cuid())
+  reporterId String?
+  reporter   User?        @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  targetType ReportTarget
+  targetId   String
+  excerpt    String
+  reason     ReportReason
+  note       String?
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  resolvedAt DateTime?    @db.Timestamptz(3)
+  /// Whether the desk took it down. Null until somebody has looked.
+  removed    Boolean?
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([resolvedAt, createdAt(sort: Desc)])
+}
+
+/// One member no longer wants to see another. Only the blocker can tell.
+model UserBlock {
+  blockerId String
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 /// A professional film critic the fandom follows — profile directory.

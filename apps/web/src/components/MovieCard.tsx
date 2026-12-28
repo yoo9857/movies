@@ -2,6 +2,7 @@
 // numbers ride on top of it so the card stays one object, not a stack of boxes.
 import { toStarScale } from "@cinepixo/shared";
 import Link from "next/link";
+import { opening } from "@/lib/release";
 import { Poster } from "./Poster";
 
 export interface MovieCardData {
@@ -19,7 +20,8 @@ export interface MovieCardData {
 }
 
 export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number }) {
-  const year = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : null;
+  const year = movie.releaseDate ? new Date(movie.releaseDate).getUTCFullYear() : null;
+  const opens = opening(movie.releaseDate);
   const stars = movie.fandomAvg != null ? toStarScale(movie.fandomAvg) : null;
 
   return (
@@ -52,7 +54,7 @@ export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number
               <span className="text-muted">·{movie.reviewCount}</span>
             </>
           ) : (
-            <span className="text-muted">unread</span>
+            <span className="text-muted">{opens ? "not out yet" : "unread"}</span>
           )}
         </span>
 
@@ -66,7 +68,9 @@ export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number
           <p className="mt-1 text-xs text-muted">
             {movie.reviewCount > 0
               ? `${movie.reviewCount} review${movie.reviewCount === 1 ? "" : "s"}`
-              : "No reviews yet — write the first"}
+              : opens
+                ? "Reviews start when it opens"
+                : "No reviews yet — write the first"}
           </p>
         </div>
       </div>
@@ -75,7 +79,7 @@ export function MovieCard({ movie, rank }: { movie: MovieCardData; rank?: number
         {movie.title}
       </h3>
       <p className="truncate font-mono text-[11px] text-muted">
-        {[year, movie.director].filter(Boolean).join(" · ")}
+        {[opens ?? year, movie.director].filter(Boolean).join(" · ")}
       </p>
     </Link>
   );

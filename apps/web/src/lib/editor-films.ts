@@ -1,5 +1,6 @@
 import { prisma } from "@cinepixo/db";
 import type { PickerMovie } from "@/components/review/MoviePicker";
+import { releasedSince } from "@/lib/release";
 import { posterUrl } from "@/lib/seo";
 
 /**
@@ -69,7 +70,7 @@ export async function editorSeedFilms(includeId?: string | null): Promise<Picker
   const now = Date.now();
   const [recent, pinned] = await Promise.all([
     prisma.movie.findMany({
-      where: { releaseDate: { gte: new Date(now - 120 * 86_400_000), lte: new Date(now) } },
+      where: { releaseDate: releasedSince(new Date(now - 120 * 86_400_000)) },
       orderBy: [{ wikidataSitelinks: { sort: "desc", nulls: "last" } }, { releaseDate: "desc" }],
       take: SEED,
       select: FILM_SELECT,

@@ -22,9 +22,9 @@ import "./env";
 import { prisma } from "../src/index";
 import { Prisma } from "../src/generated/client";
 import { linkCreditsToPeople } from "../src/people-link";
+import { SITE_AGENT } from "../../shared/src/index";
 
 const ENDPOINT = "https://query.wikidata.org/sparql";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 
 function arg(name: string, fallback: number): number {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -161,7 +161,7 @@ async function ask(query: string, attempt = 1): Promise<Binding[]> {
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query }),
     signal: AbortSignal.timeout(180_000),
@@ -282,9 +282,10 @@ async function main() {
               role: "cast",
               personQid,
               personName: name.slice(0, 200),
-              // A character with no English label comes back as its Q-id.
+              // A character with no English label comes back as its Q-id, and one
+              // recorded as "unknown" as an address in Wikidata's own namespace.
               character:
-                character && !/^Q[1-9][0-9]*$/.test(character) ? character.slice(0, 200) : null,
+                character && !/^(Q[1-9][0-9]*$|https?:)/.test(character) ? character.slice(0, 200) : null,
               ordinal: Number.isFinite(ordinal) ? ordinal : null,
             },
           ];

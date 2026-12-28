@@ -26,10 +26,10 @@
 // TMDB; nothing here overwrites a synopsis that is already present.
 import "./env";
 import { prisma } from "../src/index";
+import { SITE_AGENT } from "../../shared/src/index";
 
 const SPARQL = "https://query.wikidata.org/sparql";
 const WIKIPEDIA = "https://en.wikipedia.org/api/rest_v1/page/summary";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 /** What Wikipedia's own footer says its text is under. */
 const WIKI_LICENSE = "CC BY-SA 4.0";
 
@@ -113,7 +113,7 @@ async function ask(query: string, attempt = 1): Promise<Binding[]> {
     headers: {
       Accept: "application/sparql-results+json",
       "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": USER_AGENT,
+      "User-Agent": SITE_AGENT,
     },
     body: new URLSearchParams({ query }),
     signal: AbortSignal.timeout(180_000),
@@ -153,7 +153,7 @@ async function summary(articleUrl: string): Promise<Summary | null> {
   let res: Response;
   try {
     res = await fetch(`${WIKIPEDIA}/${title}`, {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      headers: { "User-Agent": SITE_AGENT, Accept: "application/json" },
       signal: AbortSignal.timeout(20_000),
     });
   } catch {
@@ -238,24 +238,27 @@ async function main() {
       console.warn(`!  batch ${i / BATCH + 1} facts: ${(e as Error).message}`);
     }
 
-    // ── The article, per film ──
-    for (const film of batch) {
-      // The people pass stored the article for people, not films; a film's is
-      // derived from its Wikidata sitelink, which the query below asks for only
-      // when we do not already have it.
-      let articleUrl = film.wikipediaUrl;
-      if (!articleUrl && !FACTS_ONLY) {
-        try {
-          const rows = await ask(`
-SELECT ?article WHERE {
-  ?article schema:about wd:${film.wikidataId} ; schema:isPartOf <https://en.wikipedia.org/> .
-}
-LIMIT 1`);
-          articleUrl = rows[0]?.article?.value ?? null;
-        } catch {
-          articleUrl = null;
-        }
+    // ── The article's address, one query for the batch ──
+    // It used to be one per film, a thousand a week for the new releases alone,
+    // nearly all of them to hear again that there is no English article yet.
+    const articleFor = new Map<string, string>();
+    const unlinked = FACTS_ONLY ? [] : batch.filter((f) => !f.wikipediaUrl);
+    if (unlinked.length > 0) {
+      try {
+        const rows = await ask(`
+SELECT ?film ?article WHERE {
+  VALUES ?film { ${unlinked.map((f) => `wd:${f.wikidataId}`).join(" ")} }
+  ?article schema:about ?film ; schema:isPartOf <https://en.wikipedia.org/> .
+}`);
+        for (const b of rows) articleFor.set(b.film!.value.split("/").pop()!, b.article!.value);
+      } catch (e) {
+        console.warn(`!  batch ${i / BATCH + 1} articles: ${(e as Error).message}`);
       }
+    }
+
+    // ── The article itself, per film ──
+    for (const film of batch) {
+      const articleUrl = film.wikipediaUrl ?? articleFor.get(film.wikidataId) ?? null;
 
       const b = factsFor.get(film.wikidataId);
       const companies = (b?.companies?.value ?? "")

@@ -6,11 +6,10 @@
 //   npm run db:import-curated
 //   npm run db:import-curated -- --dry
 import "./env";
-import { movieSlug } from "../../shared/src/index";
+import { movieSlug, SITE_AGENT } from "../../shared/src/index";
 import { prisma } from "../src/index";
 
 const WIKI_LICENSE = "CC BY-SA 4.0";
-const USER_AGENT = "CinePixo/0.1 (https://cinepixo.com; devoh@signpost.kr) node-fetch";
 const DRY = process.argv.includes("--dry");
 
 // 2024 and 2025 Best Picture nominees, plus both years' Animated Feature
@@ -66,7 +65,7 @@ interface EntityResponse {
 
 async function fetchJson<T>(url: string, attempt = 1): Promise<T> {
   const res = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+    headers: { Accept: "application/json", "User-Agent": SITE_AGENT },
     signal: AbortSignal.timeout(30_000),
   });
   if ((res.status === 429 || res.status >= 500) && attempt <= 3) {

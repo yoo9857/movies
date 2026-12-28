@@ -7,8 +7,10 @@ export const GET = handle(async () => {
     take: 100,
     select: {
       id: true,
+      slug: true,
       tmdbId: true,
       title: true,
+      image: true,
       posterPath: true,
       releaseDate: true,
       director: true,

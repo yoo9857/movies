@@ -4,6 +4,8 @@
 // made together?". Both are answered from our credits tables alone, and every
 // row carries its evidence: the films.
 import { prisma } from "@cinepixo/db";
+import { released } from "@/lib/release";
+import { OUT } from "@/lib/release-sql";
 
 export const CRAFTS = {
   cinematography: { job: "Director of Photography", label: "Cinematography", noun: "cinematographer" },
@@ -13,7 +15,8 @@ export const CRAFTS = {
 } as const;
 export type CraftKey = keyof typeof CRAFTS;
 
-export const DECADES = [1920, 1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020] as const;
+/** The 1920s, where credits get dependable, to the decade we are in. */
+export const DECADES = Array.from({ length: Math.floor((new Date().getUTCFullYear() - 1920) / 10) + 1 }, (_, i) => 1920 + i * 10);
 
 /** Only known values get through; anything else is the default view. */
 export function parseCraft(raw: string | undefined): CraftKey {
@@ -72,7 +75,7 @@ export async function partnerships(craft: CraftKey, decade: number | null, limit
     JOIN "Person" d_p ON d_p.id = d."personId"
     JOIN "Person" c_p ON c_p.id = c."personId"
     WHERE d.job = 'Director' AND d."personId" IS NOT NULL AND c."personId" IS NOT NULL
-      AND m."releaseDate" IS NOT NULL
+      AND ${OUT}
       AND (${from}::timestamptz IS NULL OR m."releaseDate" >= ${from}::timestamptz)
       AND (${to}::timestamptz IS NULL OR m."releaseDate" < ${to}::timestamptz)
     GROUP BY d_p.slug, d_p.name, c_p.slug, c_p.name
@@ -125,7 +128,7 @@ export async function featuredPartnerships(): Promise<FeaturedPartnership[]> {
         prisma.person.findUnique({ where: { slug: partner }, select: { slug: true, name: true } }),
         prisma.movie.findMany({
           where: {
-            releaseDate: { not: null },
+            releaseDate: released(),
             AND: [
               { crew: { some: { job: "Director", person: { slug: director } } } },
               { crew: { some: { job: CRAFTS[craft].job, person: { slug: partner } } } },
@@ -252,6 +255,7 @@ export async function sharedFilms(a: string, b: string): Promise<SharedFilm[]> {
            array_agg(DISTINCT c.role) FILTER (WHERE c."personId" = ${a}) AS "rolesA",
            array_agg(DISTINCT c.role) FILTER (WHERE c."personId" = ${b}) AS "rolesB"
     FROM credits c JOIN "Movie" m ON m.id = c."movieId"
+    WHERE ${OUT}
     GROUP BY m.id, m.slug, m.title, m."releaseDate"
     HAVING count(DISTINCT c."personId") = 2
     ORDER BY m."releaseDate" ASC NULLS LAST
@@ -301,6 +305,7 @@ export async function collaborators(personId: string, limit = 8): Promise<Collab
       FROM other o
       JOIN "Person" p ON p.id = o."personId"
       JOIN "Movie" m ON m.id = o."movieId"
+      WHERE ${OUT}
       GROUP BY p.slug, p.name
       HAVING count(DISTINCT o."movieId") >= 3
       ORDER BY films DESC, p.name

@@ -27,7 +27,7 @@ export const GET = handle(async (request: Request) => {
         publishedAt: true,
         author: { select: { username: true, displayName: true } },
         movie: {
-          select: { id: true, title: true, posterPath: true, releaseDate: true, director: true },
+          select: { id: true, slug: true, title: true, image: true, posterPath: true, releaseDate: true, director: true },
         },
       },
     }),

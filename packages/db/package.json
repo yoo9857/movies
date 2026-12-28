@@ -24,6 +24,7 @@
     "import-wikidata": "tsx prisma/import-wikidata.ts",
     "import-curated": "tsx prisma/import-curated-movies.ts",
     "import-wikidata-credits": "tsx prisma/import-wikidata-credits.ts",
+    "import-article-credits": "tsx prisma/import-article-credits.ts",
     "import-wikidata-people": "tsx prisma/import-wikidata-people.ts",
     "import-wikidata-details": "tsx prisma/import-wikidata-details.ts",
     "write-reviews": "tsx prisma/write-reviews.ts",

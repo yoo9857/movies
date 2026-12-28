@@ -40,6 +40,10 @@ export const SITE_LOCALE = "en_US";
 
 export const CONTACT_EMAIL = "devoh@signpost.kr";
 
+/// When the pages that rarely change last did. The page prints it and the sitemap
+/// submits it, so the two cannot say different things.
+export const REVISED = { editorial: "2026-12-24", privacy: "2026-12-28", terms: "2026-12-28" } as const;
+
 /// Year the site started publishing — Organization.foundingDate.
 export const SITE_FOUNDED = "2026";
 
