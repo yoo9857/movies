@@ -391,7 +391,8 @@ async function run(check: Check): Promise<string | null> {
     if (check.status ? res.status !== check.status : !res.ok) return `answered ${res.status}${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
     const body = await res.text();
     if (!body.trim()) return `answered empty${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
-    const problem = streamedRenderProblem(body) ?? check.expect?.(body, res) ?? null;
+    // A page asked for because it is missing carries that error by right.
+    const problem = (check.status ? null : streamedRenderProblem(body)) ?? check.expect?.(body, res) ?? null;
     if (problem) return `${problem}${attempts > 1 ? ` on attempt ${attempt}` : ""}`;
   }
   return null;
