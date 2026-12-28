@@ -3,6 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 English-language fandom site for film-critic fans (reviews, ratings, critic profiles). See README.md for stack and commands.
+Where the work stands and what comes next is in `docs/WORK-ORDER.md` (Korean, like the owner); keep its state current when a task ends.
 
 - Monorepo: npm workspaces. `apps/web` (Next.js 16, Turbopack), `packages/db` (Prisma 7 + `@prisma/adapter-pg`), `packages/shared` (zod schemas).
 - **Next.js 16 has breaking changes** — read `node_modules/next/dist/docs/` before writing Next code (see apps/web/AGENTS.md). Notably: `proxy.ts` not `middleware.ts`; `cookies()`/`params`/`searchParams` are async.
