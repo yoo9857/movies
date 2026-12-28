@@ -5,7 +5,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Poster } from "@/components/Poster";
 import { PostRow } from "@/components/blog/PostRow";
+import { SearchBox } from "@/components/SearchBox";
 import { StarRating } from "@/components/StarRating";
+import { headlineFirst, searchMovies, searchPeople } from "@/lib/search";
 import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -39,16 +41,22 @@ export default async function SearchPage(props: {
   // exist precisely for this; see the search API route for the history.
   const ci = (value: string) => ({ contains: value, mode: "insensitive" as const });
 
-  const [reviews, posts, movies, critics, people, topics] = q
+  const [foundReviews, foundPosts, movies, critics, foundPeople, topics] = q
     ? await Promise.all([
         prisma.review.findMany({
           where: {
             status: "PUBLISHED",
             // Body and verdict included — see the API route for why.
-            OR: [{ title: ci(q) }, { excerpt: ci(q) }, { verdict: ci(q) }, { content: ci(q) }],
+            OR: [
+              { title: ci(q) },
+              { movie: { title: ci(q) } },
+              { excerpt: ci(q) },
+              { verdict: ci(q) },
+              { content: ci(q) },
+            ],
           },
-          orderBy: { publishedAt: "desc" },
-          take: 10,
+          orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+          take: 50,
           select: {
             slug: true,
             title: true,
@@ -66,8 +74,8 @@ export default async function SearchPage(props: {
             status: "PUBLISHED",
             OR: [{ title: ci(q) }, { dek: ci(q) }, { content: ci(q) }, { tags: { has: q } }],
           },
-          orderBy: { publishedAt: "desc" },
-          take: 10,
+          orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+          take: 50,
           select: {
             slug: true,
             title: true,
@@ -80,43 +88,13 @@ export default async function SearchPage(props: {
             author: { select: { username: true, displayName: true } },
           },
         }),
-        prisma.movie.findMany({
-          where: {
-            OR: [{ title: ci(q) }, { originalTitle: ci(q) }, { director: ci(q) }],
-          },
-          take: 10,
-          select: {
-            id: true,
-            slug: true,
-            title: true,
-            posterPath: true,
-            image: true,
-            releaseDate: true,
-            director: true,
-          },
-        }),
+        searchMovies(q, 15),
         prisma.critic.findMany({
           where: { name: ci(q) },
           take: 10,
           select: { slug: true, name: true, bio: true },
         }),
-        // Only people with credits — a page with nothing on it is a dead result.
-        prisma.person.findMany({
-          where: {
-            name: ci(q),
-            OR: [{ castRoles: { some: {} } }, { crewRoles: { some: {} } }],
-          },
-          take: 12,
-          select: {
-            id: true,
-            slug: true,
-            name: true,
-            image: true,
-            tmdbProfilePath: true,
-            crewRoles: { select: { job: true } },
-            _count: { select: { castRoles: true, crewRoles: true } },
-          },
-        }),
+        searchPeople(q, 12),
         // Axes with films behind them; the definition is searched too, so
         // "stairs" reaches the motif about height as status.
         prisma.topic.findMany({
@@ -134,6 +112,26 @@ export default async function SearchPage(props: {
       ])
     : [[], [], [], [], [], []];
 
+  const reviews = headlineFirst(foundReviews, q, (r) => `${r.title} ${r.movie.title}`).slice(0, 10);
+  const posts = headlineFirst(foundPosts, q, (p) => p.title).slice(0, 10);
+  // The credits, for the one line under each name.
+  const credits = foundPeople.length
+    ? await prisma.person.findMany({
+        where: { id: { in: foundPeople.map((p) => p.id) } },
+        select: {
+          id: true,
+          crewRoles: { select: { job: true } },
+          _count: { select: { castRoles: true } },
+        },
+      })
+    : [];
+  const people = foundPeople.flatMap((p) => {
+    const c = credits.find((row) => row.id === p.id);
+    return c ? [{ ...p, crewRoles: c.crewRoles, _count: c._count }] : [];
+  });
+  // "tom hanks" is a person and "harry" is a run of films: whichever fits better leads.
+  const peopleLead = (people[0]?.score ?? 0) > (movies[0]?.score ?? 0);
+
   const empty =
     q &&
     reviews.length === 0 &&
@@ -143,26 +141,72 @@ export default async function SearchPage(props: {
     people.length === 0 &&
     topics.length === 0;
 
+  const peopleSection = people.length > 0 && (
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold uppercase text-muted">People</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {people.map((p) => {
+            const jobs = [...new Set(p.crewRoles.map((c) => c.job))];
+            const role = (jobs.includes("Director") ? "Director" : jobs[0]) ?? (p._count.castRoles > 0 ? "Actor" : null);
+            return (
+              <Link
+                key={p.id}
+                href={`/people/${p.slug}`}
+                prefetch={false}
+                className="group flex items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-4 transition-colors hover:border-accent-dim"
+              >
+                <PersonPortrait person={p} size={34} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm transition-colors group-hover:text-accent">
+                    {p.name}
+                  </span>
+                  {role && (
+                    <span className="block truncate font-mono text-[10px] text-muted">
+                      {role}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    );
+
+  const movieSection = movies.length > 0 && (
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold uppercase text-muted">Movies</h2>
+        <div className="mt-3 grid grid-cols-3 gap-4 sm:grid-cols-5">
+          {movies.map((m) => (
+            <Link key={m.id} href={`/movies/${m.slug}`} prefetch={false} className="group">
+              <Poster
+                path={m.posterPath}
+                image={m.image}
+                title={m.title}
+                year={m.releaseDate ? new Date(m.releaseDate).getFullYear() : null}
+                director={m.director}
+                className="aspect-2/3 w-full rounded-lg border border-line"
+              />
+              <p className="mt-1 truncate text-xs group-hover:text-accent transition-colors">
+                {m.title}
+                {m.releaseDate ? ` (${new Date(m.releaseDate).getFullYear()})` : ""}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+    );
+
   return (
     <div>
       <h1 className="text-2xl font-bold">Search</h1>
-      <form action="/search" method="get" className="mt-4 flex max-w-md gap-2">
-        <input
-          name="q"
-          defaultValue={q}
-          maxLength={100}
-          placeholder="Reviews, posts, films, people, themes…"
-          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
-        />
-        <button
-          type="submit"
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black hover:opacity-90"
-        >
-          Search
-        </button>
-      </form>
+      <SearchBox key={q} initial={q} />
 
       {empty && <p className="mt-8 text-muted">No results for “{q}”.</p>}
+
+      {peopleLead && peopleSection}
+      {movieSection}
+      {!peopleLead && peopleSection}
 
       {reviews.length > 0 && (
         <section className="mt-8">
@@ -198,62 +242,6 @@ export default async function SearchPage(props: {
           <div className="mt-3 divide-y divide-line border-y border-line">
             {posts.map((p) => (
               <PostRow key={p.slug} post={p} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {people.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-sm font-semibold uppercase text-muted">People</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {people.map((p) => {
-              const jobs = [...new Set(p.crewRoles.map((c) => c.job))];
-              const role = jobs[0] ?? (p._count.castRoles > 0 ? "Actor" : null);
-              return (
-                <Link
-                  key={p.id}
-                  href={`/people/${p.slug}`}
-                  prefetch={false}
-                  className="group flex items-center gap-2.5 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-4 transition-colors hover:border-accent-dim"
-                >
-                  <PersonPortrait person={p} size={34} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm transition-colors group-hover:text-accent">
-                      {p.name}
-                    </span>
-                    {role && (
-                      <span className="block truncate font-mono text-[10px] text-muted">
-                        {role}
-                      </span>
-                    )}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {movies.length > 0 && (
-        <section className="mt-8">
-          <h2 className="text-sm font-semibold uppercase text-muted">Movies</h2>
-          <div className="mt-3 grid grid-cols-3 gap-4 sm:grid-cols-5">
-            {movies.map((m) => (
-              <Link key={m.id} href={`/movies/${m.slug}`} prefetch={false} className="group">
-                <Poster
-                  path={m.posterPath}
-                  image={m.image}
-                  title={m.title}
-                  year={m.releaseDate ? new Date(m.releaseDate).getFullYear() : null}
-                  director={m.director}
-                  className="aspect-2/3 w-full rounded-lg border border-line"
-                />
-                <p className="mt-1 truncate text-xs group-hover:text-accent transition-colors">
-                  {m.title}
-                  {m.releaseDate ? ` (${new Date(m.releaseDate).getFullYear()})` : ""}
-                </p>
-              </Link>
             ))}
           </div>
         </section>

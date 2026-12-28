@@ -3,6 +3,7 @@ import { z } from "zod";
 import { handle, json } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { searchMovies } from "@/lib/search";
 import { posterUrl } from "@/lib/seo";
 
 /**
@@ -37,35 +38,11 @@ export const GET = handle(async (request: Request) => {
 
   // An empty query is the dropdown's resting state: the newest films, which on a
   // library fed by import is where anything worth reviewing has just arrived.
-  const where = q
-    ? {
-        OR: [
-          { title: { contains: q, mode: "insensitive" as const } },
-          { originalTitle: { contains: q, mode: "insensitive" as const } },
-          { director: { contains: q, mode: "insensitive" as const } },
-          // A bare year is a real way to search when two films share a title.
-          ...(/^\d{4}$/.test(q)
-            ? [
-                {
-                  releaseDate: {
-                    gte: new Date(`${q}-01-01T00:00:00Z`),
-                    lt: new Date(`${Number(q) + 1}-01-01T00:00:00Z`),
-                  },
-                },
-              ]
-            : []),
-        ],
-      }
-    : {};
+  const ids = q ? (await searchMovies(q, LIMIT)).map((m) => m.id) : null;
 
   const movies = await prisma.movie.findMany({
-    where,
-    // Sitelink count is Wikidata's own measure of how much the world has written
-    // about a film, and it is indexed. Searching "batman" should offer the ones
-    // people mean before a straight-to-video sequel that shares the word.
-    orderBy: q
-      ? [{ wikidataSitelinks: { sort: "desc", nulls: "last" } }, { title: "asc" }]
-      : [{ createdAt: "desc" }],
+    where: ids ? { id: { in: ids } } : {},
+    orderBy: { createdAt: "desc" },
     take: LIMIT,
     select: {
       id: true,
@@ -84,6 +61,9 @@ export const GET = handle(async (request: Request) => {
       },
     },
   });
+
+  // `in` forgets the order the search put them in.
+  if (ids) movies.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 
   return json({
     movies: movies.map((m) => ({

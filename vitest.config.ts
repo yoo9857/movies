@@ -33,6 +33,7 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: { "@": web } },
         test: {
           name: "db",
           environment: "node",

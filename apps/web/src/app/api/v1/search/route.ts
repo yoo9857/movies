@@ -2,6 +2,7 @@ import { prisma } from "@cinepixo/db";
 import { z } from "zod";
 import { handle, json } from "@/lib/api";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { searchMovies, searchPeople } from "@/lib/search";
 
 const querySchema = z.string().trim().min(1).max(100);
 
@@ -18,7 +19,7 @@ export const GET = handle(async (request: Request) => {
   const url = new URL(request.url);
   const q = querySchema.parse(url.searchParams.get("q") ?? "");
 
-  const [reviews, posts, movies, critics, people, topics] = await Promise.all([
+  const [reviews, posts, foundMovies, critics, foundPeople, topics] = await Promise.all([
     prisma.review.findMany({
       where: {
         status: "PUBLISHED",
@@ -57,33 +58,13 @@ export const GET = handle(async (request: Request) => {
         people: { orderBy: { sort: "asc" }, select: { person: { select: { name: true } } } },
       },
     }),
-    prisma.movie.findMany({
-      where: {
-        OR: [{ title: ci(q) }, { originalTitle: ci(q) }, { director: ci(q) }],
-      },
-      take: 10,
-      select: { id: true, slug: true, title: true, posterPath: true, releaseDate: true, director: true },
-    }),
+    searchMovies(q, 10),
     prisma.critic.findMany({
       where: { name: ci(q) },
       take: 10,
       select: { slug: true, name: true, bio: true },
     }),
-    // Only people we can show something for: a page with no credits has nothing
-    // on it, and a search result that leads nowhere is worse than no result.
-    prisma.person.findMany({
-      where: {
-        name: ci(q),
-        OR: [{ castRoles: { some: {} } }, { crewRoles: { some: {} } }],
-      },
-      take: 10,
-      select: {
-        slug: true,
-        name: true,
-        image: true,
-        _count: { select: { castRoles: true, crewRoles: true } },
-      },
-    }),
+    searchPeople(q, 10),
     // The definition is searched as well as the name: someone typing "stairs"
     // should find the motif whose definition is about height as status, even
     // though the word is not in its title.
@@ -101,6 +82,11 @@ export const GET = handle(async (request: Request) => {
     }),
   ]);
 
+  const counts = await prisma.person.findMany({
+    where: { id: { in: foundPeople.map((p) => p.id) } },
+    select: { id: true, _count: { select: { castRoles: true, crewRoles: true } } },
+  });
+
   return json({
     reviews,
     posts: posts.map((p) => ({
@@ -114,7 +100,14 @@ export const GET = handle(async (request: Request) => {
       // not have to walk a join table to answer "is this the actor I meant?".
       about: p.people.map((x) => x.person.name),
     })),
-    movies,
+    movies: foundMovies.map(({ id, slug, title, posterPath, releaseDate, director }) => ({
+      id,
+      slug,
+      title,
+      posterPath,
+      releaseDate,
+      director,
+    })),
     critics,
     topics: topics.map((t) => ({
       slug: t.slug,
@@ -123,11 +116,14 @@ export const GET = handle(async (request: Request) => {
       description: t.description,
       films: t._count.movies,
     })),
-    people: people.map((p) => ({
-      slug: p.slug,
-      name: p.name,
-      image: p.image,
-      credits: p._count.castRoles + p._count.crewRoles,
-    })),
+    people: foundPeople.map((p) => {
+      const n = counts.find((c) => c.id === p.id)?._count;
+      return {
+        slug: p.slug,
+        name: p.name,
+        image: p.image,
+        credits: (n?.castRoles ?? 0) + (n?.crewRoles ?? 0),
+      };
+    }),
   });
 });
