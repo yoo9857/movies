@@ -43,6 +43,7 @@ struct HomeView: View {
                             app.router.tab = .films
                         }
                         .font(.subheadline)
+                        .buttonStyle(.words)
                         .accessibilityLabel("See all: \(title)")
                     }
                 }
@@ -54,7 +55,7 @@ struct HomeView: View {
 
     private func latest(_ reviews: [ReviewCard]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionHead("Latest criticism") { NavigationLink("See all", value: Place.reviews).font(.subheadline).accessibilityLabel("See all reviews") }
+            SectionHead("Latest criticism") { NavigationLink("See all", value: Place.reviews).font(.subheadline).buttonStyle(.words).accessibilityLabel("See all reviews") }
             ForEach(reviews) { review in
                 ReviewRow(review: review)
                 Rule()
@@ -149,9 +150,9 @@ private struct PartnershipRow: View {
                 Spacer()
                 Text("\(pair.count)").font(.display(.title, .bold)).foregroundStyle(Theme.accent).accessibilityLabel(Wording.count(pair.count, "film"))
             }
-            Flow(spacing: 14) {
+            Flow(spacing: 14, lineSpacing: 0) {
                 ForEach(pair.films, id: \.slug) { film in
-                    NavigationLink(value: Place.film(film.slug)) { Text(film.title).font(.footnote).underline(color: Theme.line) }.buttonStyle(.plain).foregroundStyle(Theme.muted)
+                    NavigationLink(value: Place.film(film.slug)) { Text(film.title).font(.footnote).underline(color: Theme.line) }.buttonStyle(WordsStyle(color: Theme.muted))
                 }
             }
         }

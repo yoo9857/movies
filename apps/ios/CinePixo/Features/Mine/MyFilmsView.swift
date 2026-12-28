@@ -119,7 +119,7 @@ struct RecordEditor: View {
                         HStack {
                             StarPicker(rating: rating, size: 36) { rating = $0 }
                             Spacer()
-                            if rating != nil { Button("Clear") { rating = nil }.font(.footnote).buttonStyle(.borderless) }
+                            if rating != nil { Button("Clear") { rating = nil }.font(.footnote).buttonStyle(.words) }
                         }
                     }
                     .padding(.vertical, 6)

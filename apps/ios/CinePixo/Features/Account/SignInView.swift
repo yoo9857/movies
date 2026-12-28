@@ -55,11 +55,12 @@ struct SignInView: View {
                             if isWorking { ProgressView().tint(Theme.background) }
                         }
                         .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(Theme.background)
                     .disabled(isWorking)
+                    .accessibilityIdentifier("submit")
 
                     if mode == .join {
                         Text("By joining you agree to the [terms](https://cinepixo.com/terms), which have no tolerance for abuse, and the [privacy policy](https://cinepixo.com/privacy).").font(.footnote).foregroundStyle(Theme.muted)

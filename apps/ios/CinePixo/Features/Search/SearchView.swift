@@ -46,7 +46,7 @@ struct SearchView: View {
             ContentUnavailableView("Find a film", systemImage: "magnifyingglass", description: Text("By title, by who made it, or by a phrase you remember from a review. Spelling doesn't have to be perfect.")).padding(.top, 60)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                SectionHead("Recent") { Button("Clear") { search.forget() }.font(.subheadline) }
+                SectionHead("Recent") { Button("Clear") { search.forget() }.font(.subheadline).buttonStyle(.words) }
                 ForEach(search.recent, id: \.self) { words in
                     Button { search.text = words } label: {
                         HStack {

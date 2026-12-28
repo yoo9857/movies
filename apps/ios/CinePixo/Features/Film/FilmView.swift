@@ -91,7 +91,7 @@ struct FilmView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 12)
-                    .frame(minHeight: 34)
+                    .frame(minHeight: 44)
                     .overlay { Capsule().strokeBorder(Theme.line) }
                     .buttonStyle(.plain)
                     .accessibilityHint("Shows films of this genre")
@@ -158,13 +158,13 @@ struct FilmView: View {
     private func videos(_ detail: FilmDetail) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let trailer = detail.trailer {
-                Button { playing = trailer } label: { Label("Play the trailer", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 34) }
+                Button { playing = trailer } label: { Label("Play the trailer", systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(.borderedProminent)
                     .foregroundStyle(Theme.background)
                 if let source = trailer.source { SourceLine(lead: "Trailer", source: source) }
             }
             if let whole = detail.freeFilm {
-                Button { playing = whole } label: { Label("Watch the whole film, free", systemImage: "film").frame(maxWidth: .infinity, minHeight: 34) }
+                Button { playing = whole } label: { Label("Watch the whole film, free", systemImage: "film").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(.bordered)
                 if let source = whole.source { SourceLine(lead: "Film", source: source) }
             }
@@ -275,7 +275,7 @@ struct Folding: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text).font(.body).lineSpacing(4).foregroundStyle(Theme.ink.opacity(0.92)).lineLimit(isOpen ? nil : 5)
             if text.count > 240 {
-                Button(isOpen ? "Less" : "Read on") { withAnimation(.snappy) { isOpen.toggle() } }.font(.subheadline.weight(.semibold))
+                Button(isOpen ? "Less" : "Read on") { withAnimation(.snappy) { isOpen.toggle() } }.font(.subheadline.weight(.semibold)).buttonStyle(.words)
             }
         }
     }

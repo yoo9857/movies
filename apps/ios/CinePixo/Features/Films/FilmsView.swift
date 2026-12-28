@@ -94,7 +94,7 @@ struct FilmsView: View {
                         ForEach(browser.facets?.decades ?? [], id: \.self) { Text(verbatim: "\($0)s").tag(Int?.some($0)) }
                     }
                 } label: { Chip(browser.filter.decade.map { "\($0)s" } ?? "Decade", isOn: browser.filter.decade != nil) }
-                if browser.filter != FilmFilter() { Button("Clear") { browser.filter = FilmFilter() }.font(.subheadline) }
+                if browser.filter != FilmFilter() { Button("Clear") { browser.filter = FilmFilter() }.font(.subheadline).buttonStyle(.words) }
             }
         }
         .scrollIndicators(.hidden)

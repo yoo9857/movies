@@ -87,7 +87,7 @@ struct PersonView: View {
                                 .font(.footnote.weight(.medium))
                                 .foregroundStyle(isOn ? Theme.background : Theme.ink)
                                 .padding(.horizontal, 14)
-                                .frame(minHeight: 40)
+                                .frame(minHeight: 44)
                                 .background(isOn ? Theme.accent : Theme.surface, in: .capsule)
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(isOn ? .isSelected : [])

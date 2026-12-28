@@ -39,6 +39,24 @@ extension View {
     }
 }
 
+/// Words that can be pressed. They look as small as they read, and are as big to a
+/// thumb as anything else: 44 points, the least Apple asks for.
+struct WordsStyle: ButtonStyle {
+    var color = Theme.accent
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(color)
+            .opacity(configuration.isPressed ? 0.5 : 1)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+    }
+}
+
+extension ButtonStyle where Self == WordsStyle {
+    static var words: WordsStyle { WordsStyle() }
+}
+
 /// A hairline: how this app says "next".
 struct Rule: View {
     var body: some View { Rectangle().fill(Theme.line).frame(height: 1).accessibilityHidden(true) }
@@ -71,6 +89,8 @@ struct SectionHead<Trailing: View>: View {
 /// Lays chips out in lines, as words are.
 struct Flow: Layout {
     var spacing: CGFloat = 8
+    /// Between lines. The same as between chips unless said otherwise.
+    var lineSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let rows = arrange(subviews, width: proposal.width ?? .infinity)
@@ -93,7 +113,7 @@ struct Flow: Layout {
             let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
             var row = rows[rows.count - 1]
             if !row.items.isEmpty, row.width + spacing + size.width > width {
-                rows.append(Row(y: row.y + row.height + spacing))
+                rows.append(Row(y: row.y + row.height + (lineSpacing ?? spacing)))
                 row = rows[rows.count - 1]
             }
             let x = row.items.isEmpty ? 0 : row.width + spacing
