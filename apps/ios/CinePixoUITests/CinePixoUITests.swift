@@ -51,7 +51,8 @@ final class CinePixoUITests: XCTestCase {
         stars.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
         XCTAssertTrue(app.staticTexts["Welcome back"].waitForExistence(timeout: 5))
         keep("6-sign-in")
-        app.buttons["Sign in"].allElementsBoundByIndex.last?.tap()
+        // The switch at the top says "Sign in" too; the button that sends it comes last.
+        app.buttons.matching(NSPredicate(format: "label == 'Sign in'")).allElementsBoundByIndex.last?.tap()
         XCTAssertTrue(app.staticTexts["That does not look like an email address"].waitForExistence(timeout: 3))
     }
 
