@@ -65,6 +65,28 @@ prints no banner, so the credential from the first run stays the valid one. Set
 
 Health, including a real query round trip: `curl -s localhost:3000/api/v1/health`
 
+### On a Mac
+
+```bash
+bash scripts/setup-mac.sh                           # Xcode project, packages, all tests
+bash scripts/setup-mac.sh --server user@host:port   # and a key of its own for the server
+```
+
+The app talks to cinepixo.com, so it needs no server on the Mac.
+
+## Deploying
+
+```bash
+bash ops/deploy/deploy.sh
+```
+
+From any machine with the server under the ssh name `oneday-server`. It sends the
+current commit (which has to be pushed), backs up the database and the running build,
+migrates, builds, switches over and runs `deploy-check`. A build that fails puts the
+previous one back. The server remembers which commit it runs in `~/cinepixo/.deployed`,
+and a commit that does not contain it is refused, so two machines cannot undo each
+other's work.
+
 ## Tests
 
 ```bash
